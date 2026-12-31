@@ -81,7 +81,7 @@ enum SheetStarter: CaseIterable, Identifiable {
             sheet.widths = ["A": 124, "B": 92, "C": 92, "D": 92]
             sheet.charts = [SheetChart(kind: .donut, title: say("Where it goes", "En qué se va"), range: SheetRange("A2:B6")!, x: 8, y: gap * 8)]
         case .expenses:
-            let today = SheetDate.parse(Date.now.formatted(.iso8601.year().month().day())) ?? 46_000
+            let today = SheetDate.parse(DueDay.today().string) ?? 46_000
             put([
                 [say("Date", "Fecha"), say("What", "Qué"), say("Kind", "Tipo"), say("Price", "Precio")],
                 [SheetDate.iso(today - 3), say("Groceries", "Compra"), say("Food", "Comida"), "42.50"],
@@ -149,7 +149,7 @@ struct SheetStartersCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text("Tap a cell and write, or start from here")
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: Theme.Size.label, weight: .medium))
                 .foregroundStyle(Theme.graphite)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
                 ForEach(Array(SheetStarter.allCases.enumerated()), id: \.element) { index, starter in
@@ -181,10 +181,10 @@ struct StarterTile: View {
                 .frame(width: 52, height: 48)
                 .background { InkBlob(variant: variant).fill(paint.opacity(0.26)) }
             Text(name)
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: Theme.Size.note, weight: .medium))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
-                .minimumScaleFactor(0.9)
+                .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
         .contentShape(.rect)
@@ -195,9 +195,9 @@ extension View {
     /// The card the examples come on, over the lower half of an empty sheet or database.
     func startersCard() -> some View {
         padding(Theme.Space.l)
-            .background(Theme.card, in: .rect(cornerRadius: 22))
-            .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(Theme.line, lineWidth: 1) }
-            .shadow(color: .black.opacity(0.06), radius: 14, y: 5)
+            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.panel))
+            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.panel).strokeBorder(Theme.line, lineWidth: 1) }
+            .jfShadow(.resting)
             .frame(maxWidth: 520)
             .padding(Theme.Space.m)
     }

@@ -27,7 +27,8 @@ final class AccountSpace {
     /// Keeps the pages and Jot's conversations in step with the account's other devices.
     let sync: AccountSync
 
-    init(userID: String) throws {
+    /// `name` is what Google or GitHub calls the person: it's theirs from the first page on.
+    init(userID: String, name given: String? = nil) throws {
         guard let id = UUID(uuidString: userID)?.uuidString.lowercased() else {
             throw CocoaError(.fileReadInvalidFileName)
         }
@@ -40,6 +41,19 @@ final class AccountSpace {
 
         // Filters on "me" and the people picker know who is looking.
         People.currentID = id
+        Self.adoptName(given, in: defaults)
+        ProfilePictureStore.shared.use(folder: place.folder, defaults: defaults)
+        // The list the bell kept, from when there was one.
+        try? FileManager.default.removeItem(at: place.folder.appendingPathComponent("Bell.json"))
+        Crew.shared.kept.use(userID: id, defaults: defaults)
+        Known.shared.kept.use(userID: id, defaults: defaults)
+        Watches.shared.use(userID: id, defaults: defaults, context: container.mainContext)
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-knows") { Known.shared.pretend() }
+        #endif
+        #if os(iOS)
+        JotBrowser.shared.use(userID: id, defaults: defaults, folder: place.folder)
+        #endif
         let context = container.mainContext
         let name = defaults.string(forKey: AccountSpace.nameKey) ?? ""
         #if DEBUG
@@ -60,7 +74,8 @@ final class AccountSpace {
         // another device and still open there stays).
         PageRepository(context: context).removeBlankPages(createdBefore: .now.addingTimeInterval(-3600))
 
-        let conversations = ConversationStore(folder: place.folder.appendingPathComponent("Jot Conversations", isDirectory: true))
+        let conversations = ConversationStore(folder: place.folder.appendingPathComponent("Jot Thread", isDirectory: true),
+                                              old: place.folder.appendingPathComponent("Jot Conversations", isDirectory: true))
         let assistant = AssistantModel(store: conversations, defaults: defaults)
         appModel = AppModel(assistant: assistant)
         sync = AccountSync(
@@ -84,11 +99,33 @@ final class AccountSpace {
         }
     }
 
+    #if os(iOS)
+    /// What the share sheet shows without opening the app: the folders, and the last pages written in.
+    func setDesk() {
+        let all = PageRepository(context: container.mainContext).livePages()
+        // In the order they're seen in, each under the one it's in; what's inside a code project is its own.
+        let folders = all.filter { page in page.isFolder && !page.ancestors.contains(where: \.isCodeProject) }
+            .map { (path: ($0.ancestors.map(\.displayTitle) + [$0.displayTitle]), page: $0) }
+            .sorted { one, other in
+                let pair = zip(one.path, other.path).first { $0 != $1 }
+                return pair.map { $0.localizedStandardCompare($1) == .orderedAscending } ?? (one.path.count < other.path.count)
+            }
+            .map { Inbox.Desk.Place(id: $0.page.uuid, name: $0.page.displayTitle, depth: $0.path.count - 1) }
+        let written = all.filter { $0.kind == .document && !$0.isFolder && !$0.isCodeProject && $0.fileType == nil && [nil, .document, .checklist, .meeting].contains($0.madeAs) }
+        Inbox.desk = Inbox.Desk(owner: userID, folders: folders, pages: written.sorted { $0.updatedAt > $1.updatedAt }.prefix(6).map { .init(id: $0.uuid, name: $0.displayTitle) })
+    }
+
+    /// What was shared from other apps since the last time.
+    func takeShared() {
+        Task { await appModel.takeShared(for: userID, container.mainContext) }
+    }
+    #endif
+
     /// The navigation of windows opened after the first (Mac and iPad), each its own: they
     /// share the account and Jot's conversation, not what they show.
     private let windowModels = NSHashTable<AppModel>.weakObjects()
 
-    /// A window's own navigation, opening on a page or on Home.
+    /// A window's own navigation, opening on a page or on Projects.
     func makeWindowModel(opening pageID: UUID?) -> AppModel {
         let model = AppModel(assistant: appModel.assistant)
         model.pendingPageID = pageID
@@ -99,26 +136,61 @@ final class AccountSpace {
     /// Every window's navigation, the first window's first.
     var allAppModels: [AppModel] { [appModel] + windowModels.allObjects }
 
-    /// Fills the account's name from what Google or GitHub said, the first time only: the
-    /// person can change it in Account, and it stays theirs.
-    func adoptName(_ name: String?) {
-        guard let name, !name.isEmpty, (defaults.string(forKey: AccountSpace.nameKey) ?? "").isEmpty else { return }
-        defaults.set(name, forKey: AccountSpace.nameKey)
+    /// Fills an empty name with what Google or GitHub calls the person. One they wrote is theirs.
+    private static func adoptName(_ name: String?, in defaults: UserDefaults) {
+        guard let name, !name.isEmpty, (defaults.string(forKey: nameKey) ?? "").isEmpty else { return }
+        defaults.set(name, forKey: nameKey)
     }
 
-    /// Takes the account's name from the server, so every device shows the same one. A
-    /// server without a name gets this device's.
-    func refreshName(_ account: CloudAccount) async {
+    /// Takes the account's name and picture as they are now, so every device shows the same.
+    /// A name changed here that hasn't reached the server goes there first; a server without
+    /// one gets this device's.
+    func refreshProfile(_ account: CloudAccount) async {
+        let isTheirs = { account.session?.userID.lowercased() == self.userID }
+        guard isTheirs() else { return }
+        // Someone who signed in before the app knew about pictures: their next token says it.
+        if account.session?.pictureURL == nil, !defaults.bool(forKey: Self.askedPictureKey),
+           (try? await account.accessToken(for: userID, force: true)) != nil {
+            defaults.set(true, forKey: Self.askedPictureKey)
+        }
+        // Whoever is signed in can change while the server answers: from here on it's checked again.
+        guard isTheirs() else { return }
+        ProfilePictureStore.shared.adopt(account.session?.pictureURL)
         let here = CloudProfile.cleaned(defaults.string(forKey: Self.nameKey) ?? "")
-        if let server = await account.profileName() {
+        if defaults.bool(forKey: Self.unsentNameKey) {
+            if await account.setProfileName(here) { defaults.set(false, forKey: Self.unsentNameKey) }
+            return
+        }
+        guard let server = try? await account.profileName() as String??, isTheirs() else { return }
+        if let server {
+            // What was written while the server answered stands.
+            guard here == CloudProfile.cleaned(defaults.string(forKey: Self.nameKey) ?? "") else { return }
             if server != here { defaults.set(server, forKey: Self.nameKey) }
-        } else if !here.isEmpty {
-            await account.setProfileName(here)
+        } else {
+            Self.adoptName(account.session?.displayName, in: defaults)
+            let name = CloudProfile.cleaned(defaults.string(forKey: Self.nameKey) ?? "")
+            if !name.isEmpty { await account.setProfileName(name) }
         }
     }
 
-    /// The name shown in Account and Home (`@AppStorage` in the account's settings).
+    /// Sends the name just written in Account. If it can't get there, it waits for the next time
+    /// the app comes to the front.
+    func sendName(_ account: CloudAccount) async {
+        defaults.set(true, forKey: Self.unsentNameKey)
+        let name = defaults.string(forKey: Self.nameKey) ?? ""
+        guard account.session?.userID.lowercased() == userID else { return }
+        if await account.setProfileName(name), name == defaults.string(forKey: Self.nameKey) ?? "" {
+            defaults.set(false, forKey: Self.unsentNameKey)
+        }
+    }
+
+    /// What the person wants to be called: the name written in Account, not the one of whatever they sign in with.
+    var personName: String { CloudProfile.cleaned(defaults.string(forKey: Self.nameKey) ?? "") }
+
+    /// The name shown in Account (`@AppStorage` in the account's settings).
     static let nameKey = "account.name"
+    private static let unsentNameKey = "account.nameUnsent"
+    private static let askedPictureKey = "account.pictureAsked"
 }
 
 /// Where an account's files and settings are on this device.
@@ -148,13 +220,17 @@ struct AccountPlace {
         guard let id = UUID(uuidString: userID)?.uuidString.lowercased(),
               let support = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
         else { return }
+        #if os(iOS)
+        // Its passwords and what the sites it visited left here.
+        JotBrowser.erase(userID: id)
+        #endif
         let files = FileManager.default
         let device = UserDefaults.standard
         if device.string(forKey: firstOwnerKey) == id {
             let names = (try? files.contentsOfDirectory(atPath: support.path)) ?? []
             for name in names where name.hasPrefix("Jotfolk.store") || name == ".Jotfolk_SUPPORT"
-                || name == "Jot Conversations" || name == "Templates.json" || name == historyName || name == syncStateName || name == SyncEngine.basesName
-                || name == CommentStore.cacheName {
+                || name == "Jot Conversations" || name == "Jot Thread" || name == "Templates.json" || name == historyName || name == syncStateName || name == SyncEngine.basesName
+                || name == CommentStore.cacheName || name == ProfilePictureStore.fileName || name == "Bell.json" || name == "Home Pictures" || name == "Meetings" {
                 try? files.removeItem(at: support.appendingPathComponent(name))
             }
             let accountKeys = ["account.", "jot.", "jotfolk.assistant.usage", "jotfolk.didSeedSamples"]
@@ -219,13 +295,26 @@ final class AccountSpaces {
         let userID = AccountPlace.screenshotUserID
         AccountPlace.erase(userID: userID)
         do {
-            let space = try AccountSpace(userID: userID)
-            space.adoptName("Lucía Martín")
+            let space = try AccountSpace(userID: userID, name: "Lucía Martín")
+            if ProcessInfo.processInfo.arguments.contains("-pictureDemo") { ProfilePictureStore.shared.pretend() }
             TemplateStore.shared.use(fileURL: space.templatesURL)
             PageHistoryStore.shared.use(folder: space.historyFolder)
             ProjectHistoryStore.shared.use(folder: space.historyFolder.appendingPathComponent("projects", isDirectory: true))
+            // `-notices`: with its reminders really ringing, to try them.
+            if ProcessInfo.processInfo.arguments.contains("-notices") { ReminderScheduler.shared.start(container: space.container, appModel: space.appModel) }
             isScreenshotSpace = true
             current = space
+            #if os(iOS)
+            JotBrowser.shared.use(userID: userID, defaults: space.defaults, folder: space.historyFolder.deletingLastPathComponent())
+            if ProcessInfo.processInfo.arguments.contains("-vaultDemo") {
+                // Made up, for the made-up bank.
+                for login in Vault.shared.logins { Vault.shared.remove(login) }
+                do {
+                    try Vault.shared.keep(username: "ana@correo.prueba", password: "Clave-De-Prueba-9", site: BrowserAddress.sampleScheme + "://banco.prueba")
+                    try Vault.shared.keep(username: "lucia", password: "Otra-De-Prueba-4", site: "https://www.github.com/login")
+                } catch { print("VAULT \(error.localizedDescription)") }
+            }
+            #endif
         } catch {
             failure = error.localizedDescription
         }
@@ -242,15 +331,26 @@ final class AccountSpaces {
         close()
         guard let userID else { return }
         do {
-            let space = try AccountSpace(userID: userID)
-            space.adoptName(account.session?.displayName)
+            let space = try AccountSpace(userID: userID, name: account.session?.displayName)
             TemplateStore.shared.use(fileURL: space.templatesURL)
             PageHistoryStore.shared.use(folder: space.historyFolder)
             ProjectHistoryStore.shared.use(folder: space.historyFolder.appendingPathComponent("projects", isDirectory: true))
             ReminderScheduler.shared.start(container: space.container, appModel: space.appModel)
             current = space
+            MeetingRecorder.shared.recover(in: space.container.mainContext)
             space.sync.start()
-            Task { await space.refreshName(account) }
+            Task { await space.refreshProfile(account) }
+            // What the server can do now: its models, and whether it draws.
+            Task { await AgentModelStore.shared.load() }
+            #if os(iOS)
+            space.takeShared()
+            // Once the screens are up.
+            Task {
+                try? await Task.sleep(for: .seconds(6))
+                PhoneSearch.shared.refresh()
+                space.setDesk()
+            }
+            #endif
         } catch {
             failure = error.localizedDescription
         }
@@ -268,13 +368,26 @@ final class AccountSpaces {
     private func close() {
         failure = nil
         guard let space = current else { return }
+        MeetingRecorder.shared.leave()
         space.appModel.assistant.stop()
         space.sync.stop()
         ReminderScheduler.shared.stop()
         PageHistoryStore.shared.use(folder: nil)
         ProjectHistoryStore.shared.use(folder: nil)
         People.currentID = nil
+        ProfilePictureStore.shared.use(folder: nil, defaults: nil)
+        #if os(iOS)
+        JotBrowser.shared.use(userID: nil, defaults: nil, folder: nil)
+        PhoneSearch.shared.forget()
+        Inbox.clear()
+        #endif
         PeopleDirectory.shared.forget()
+        // The next account doesn't start with this one's agents, nor with its model.
+        AgentsStore.shared.forget()
+        Crew.shared.kept.use(userID: nil, defaults: nil)
+        Known.shared.kept.use(userID: nil, defaults: nil)
+        Watches.shared.use(userID: nil, defaults: nil, context: nil)
+        AgentModelStore.shared.forget()
         current = nil
     }
 }

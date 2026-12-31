@@ -151,7 +151,7 @@ struct DatabaseStartersCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text("Tap + and write, or start from here")
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: Theme.Size.label, weight: .medium))
                 .foregroundStyle(Theme.graphite)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
                 ForEach(Array(DatabaseStarter.allCases.enumerated()), id: \.element) { index, starter in

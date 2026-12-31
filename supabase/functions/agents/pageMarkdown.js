@@ -62,6 +62,9 @@ export function blocksMarkdown(blocks, titles = new Map()) {
       case 'image': lines.push(text ? `[Image: ${text}]` : '[Image]'); break;
       case 'pdf': lines.push(text ? `[PDF: ${text}]` : '[PDF]'); break;
       case 'canvas': lines.push('[Drawing]'); break;
+      case 'paper': lines.push('_A document on paper_'); break;
+      case 'deck': lines.push('_A presentation_'); break;
+      case 'slide': lines.push(slideMarkdown(payload.slide)); break;
       case 'file': lines.push(text ? `[File: ${text}]` : '[File]'); break;
       case 'audio': lines.push('[Audio]'); break;
       case 'tableOfContents': case 'columns': case 'columnBreak': break;
@@ -69,6 +72,26 @@ export function blocksMarkdown(blocks, titles = new Map()) {
     }
   }
   return lines.join('\n\n').replace(/\n\n(?=\s*(- |\d+\. ))/g, '\n');
+}
+
+/// A slide's words, with what's to be said with it.
+function slideMarkdown(slide) {
+  const lines = ['---'];
+  for (const item of slide?.items ?? []) {
+    if (item.table?.rows?.length) { lines.push('', tableMarkdown(item.table.rows, item.table.hasHeaderRow !== false), ''); continue; }
+    if (item.chart?.labels?.length) {
+      const series = item.chart.series ?? [];
+      lines.push('', tableMarkdown([['', ...series.map((s) => s.name)], ...item.chart.labels.map((label, i) => [label, ...series.map((s) => s.values?.[i] ?? '')])], true), '');
+      continue;
+    }
+    for (const line of item.p ?? []) {
+      if (!line.t) continue;
+      const pad = '  '.repeat(line.l ?? 0);
+      lines.push(line.m === 'bullet' ? `${pad}- ${line.t}` : line.m === 'number' ? `${pad}1. ${line.t}` : item.role === 'title' ? `### ${line.t}` : line.t);
+    }
+  }
+  if (slide?.notes) lines.push('', `> ${slide.notes.replace(/\n/g, '\n> ')}`);
+  return lines.join('\n');
 }
 
 export function tableMarkdown(rows, hasHeader) {

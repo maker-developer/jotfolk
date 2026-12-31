@@ -7,7 +7,6 @@ import JotfolkDesign
 struct PageEditSheet: View {
     let title: String
     let edit: PageEdit
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -15,18 +14,17 @@ struct PageEditSheet: View {
                 ForEach(edit.lines) { line in
                     row(line)
                         .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
                 }
             }
             .listStyle(.plain)
-            .navigationTitle(Text("Changes in “\(title.isEmpty ? String(localized: "Untitled") : title)”"))
+            .scrollContentBackground(.hidden)
+            .background(Theme.page)
+            .navigationTitle(Text(verbatim: title.isEmpty ? String(localized: "Untitled") : title))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+            .sheetClose()
         }
         .presentationDetents([.medium, .large])
     }

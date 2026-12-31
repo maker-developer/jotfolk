@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import JotfolkCore
 
 // Typed accessors over the raw stored fields, plus small read-only helpers.
@@ -101,6 +102,26 @@ extension Block {
         }
     }
 
+    /// How long a to-do with a time takes, in minutes, once someone says so.
+    public var plannedMinutes: Int? {
+        get { payloadValue.minutes }
+        set {
+            var value = payloadValue
+            value.minutes = newValue
+            payloadValue = value
+        }
+    }
+
+    /// How much the to-do matters, once someone says so.
+    public var priority: TaskPriority? {
+        get { payloadValue.priority.flatMap(TaskPriority.init(rawValue:)) }
+        set {
+            var value = payloadValue
+            value.priority = newValue?.rawValue
+            payloadValue = value
+        }
+    }
+
     /// Whether the to-do's reminder rings as a full alarm (iPhone and iPad) instead of a
     /// notification. Only meaningful with a `reminderTime`.
     public var isAlarm: Bool {
@@ -145,6 +166,46 @@ extension Block {
         set {
             var value = payloadValue
             value.sheet = newValue
+            payloadValue = value
+        }
+    }
+
+    /// How a document's paper is set up, in its `.paper` block.
+    public var paperSetup: PaperSetup {
+        get { payloadValue.paper ?? PaperSetup() }
+        set {
+            var value = payloadValue
+            value.paper = newValue
+            payloadValue = value
+        }
+    }
+
+    /// What a document's paragraph (or picture) has over its style.
+    public var paragraphLook: ParagraphLook {
+        get { payloadValue.para ?? ParagraphLook() }
+        set {
+            var value = payloadValue
+            value.para = newValue.isEmpty ? nil : newValue
+            payloadValue = value
+        }
+    }
+
+    /// How a presentation is set up, in its `.deck` block.
+    public var deckSetup: DeckSetup {
+        get { payloadValue.deck ?? DeckSetup() }
+        set {
+            var value = payloadValue
+            value.deck = newValue
+            payloadValue = value
+        }
+    }
+
+    /// What's on a `.slide` block.
+    public var slide: Slide {
+        get { payloadValue.slide ?? Slide(layout: .blank) }
+        set {
+            var value = payloadValue
+            value.slide = newValue
             payloadValue = value
         }
     }
@@ -215,30 +276,40 @@ extension Block {
 
     /// Every key the payload can hold. Writers go through `payloadValue` so that setting one
     /// key keeps the others.
-    private struct Payload: Codable, Equatable {
+    struct Payload: Codable, Equatable, Sendable {
         var page: String?
         var due: String?
         var remind: String?
+        var minutes: Int?
         var repeatRule: String?
+        var priority: String?
         var alarm: Bool?
         var lang: String?
         var table: TableContent?
         var sheet: Workbook?
         var board: Board?
+        var paper: PaperSetup?
+        var para: ParagraphLook?
+        var deck: DeckSetup?
+        var slide: Slide?
+        var meeting: Meeting?
         var bookmark: Bookmark?
         var toggle: Bool?
         var view: String?
         var run: CodeRunState?
+        /// Where the account keeps a picture that's still to be put here (see `AwaitedPicture`).
+        var file: String?
         /// Set on a block a sync kept as the other version of a conflict (see `SyncConflict`).
         var syncConflict: ConflictMark?
 
-        enum CodingKeys: String, CodingKey {
-            case page, due, remind, alarm, lang, table, sheet, board, bookmark, toggle, view, run, syncConflict
+        enum CodingKeys: String, CodingKey, CaseIterable {
+            // Every field of the payload, by hand: one left out here is silently never saved.
+            case page, due, remind, minutes, priority, alarm, lang, table, sheet, board, paper, para, deck, slide, meeting, bookmark, toggle, view, run, file, syncConflict
             case repeatRule = "repeat"
         }
     }
 
-    private struct ConflictMark: Codable, Equatable {
+    struct ConflictMark: Codable, Equatable, Sendable {
         /// When the copy was made, in seconds since 1970.
         var at: Double
     }
@@ -256,14 +327,40 @@ extension Block {
         payloadValue = value
     }
 
-    private var payloadValue: Payload {
-        get { (try? JSONDecoder().decode(Payload.self, from: payload)) ?? Payload() }
-        set {
-            if newValue == Payload() {
-                payload = Data()
-            } else {
-                payload = (try? JSONEncoder().encode(newValue)) ?? Data()
+    var payloadValue: Payload {
+        get { payload.isEmpty ? Payload() : PayloadMemory.read(payload) }
+        set { payload = PayloadMemory.written(newValue, over: payload) }
+    }
+
+    /// What was read stays read: the folders, the calendar and the reminders ask every to-do its day,
+    /// over and over, and nearly all of them say it in the same few words.
+    private enum PayloadMemory {
+        private static let known = Mutex<[Data: Payload]>([:])
+        private static let decoder = JSONDecoder()
+
+        static func read(_ data: Data) -> Payload {
+            // Tables, spreadsheets and boards are long and each its own: not worth keeping.
+            guard data.count <= 512 else { return decode(data) }
+            if let kept = known.withLock({ $0[data] }) { return kept }
+            let new = decode(data)
+            known.withLock {
+                if $0.count >= 4096 { $0.removeAll(keepingCapacity: true) }
+                $0[data] = new
             }
+            return new
+        }
+
+        private static func decode(_ data: Data) -> Payload { (try? decoder.decode(Payload.self, from: data)) ?? Payload() }
+
+        /// The new values, and with them whatever a newer version of the app wrote that this one
+        /// doesn't know: editing on an old device doesn't take it away.
+        static func written(_ value: Payload, over old: Data) -> Data {
+            let new = value == Payload() ? Data() : (try? JSONEncoder().encode(value)) ?? Data()
+            guard !old.isEmpty, let before = try? JSONSerialization.jsonObject(with: old) as? [String: Any] else { return new }
+            let ours = Set(Payload.CodingKeys.allCases.map(\.rawValue)), others = before.filter { !ours.contains($0.key) }
+            guard !others.isEmpty else { return new }
+            let mine = (new.isEmpty ? nil : try? JSONSerialization.jsonObject(with: new) as? [String: Any]) ?? [:]
+            return (try? JSONSerialization.data(withJSONObject: mine.merging(others) { mine, _ in mine }, options: .sortedKeys)) ?? new
         }
     }
 }

@@ -13,6 +13,7 @@ struct CodeCard<Code: View>: View {
     @Environment(\.isEnabled) private var isEnabled
     @State private var runner: CodeRunner?
     @State private var isOpen = false
+    @Namespace private var zoom
 
     var body: some View {
         let state = block.codeRun
@@ -43,7 +44,8 @@ struct CodeCard<Code: View>: View {
             .padding(.vertical, 12)
             if runs || state?.result != nil, let runner { CodeAnswers(runner: runner) }
         }
-        .background(Theme.paper, in: .rect(cornerRadius: 16, style: .continuous))
+        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+        .cardZoomSource(zoom, radius: Theme.Radius.card)
         .onAppear {
             guard runner == nil else { return }
             let runner = CodeRunner(block: block, editor: editor)
@@ -53,7 +55,7 @@ struct CodeCard<Code: View>: View {
         }
         .modifier(AsksJot(runner: runner))
         #if os(iOS)
-        .fullScreenCover(isPresented: $isOpen) { CodeCover(block: block, editor: editor, canEdit: isEnabled) }
+        .opensWhole($isOpen, from: zoom, canPullDown: false) { CodeCover(block: block, editor: editor, canEdit: isEnabled) }
         #if DEBUG
         // Screenshots: `-codeRunAll` runs every one.
         .task { if ProcessInfo.processInfo.arguments.contains("-codeRunAll") { try? await Task.sleep(for: .milliseconds(300)); runner?.run() } }
@@ -86,7 +88,7 @@ private struct RunButton: View {
         Button { runner.run() } label: {
             HStack(spacing: 5) {
                 if runner.isRunning { ProgressView().controlSize(.mini).tint(Theme.onAccent) } else { GlyphIcon(.play, size: 13, weight: GlyphStroke.control) }
-                Text("Run").font(.system(size: 13, weight: .semibold))
+                Text("Run").font(.system(size: Theme.Size.label, weight: .semibold))
             }
             .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 12)
@@ -181,7 +183,7 @@ struct CodeAnswers: View {
             }
             .padding(isPlain ? 0 : 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isPlain ? .clear : Theme.card, in: .rect(cornerRadius: 13, style: .continuous))
+            .background(isPlain ? .clear : Theme.card, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
             .padding(isPlain ? 0 : 3)
             .opacity(runner.isRunning ? 0.75 : 1)
         }
@@ -240,8 +242,10 @@ extension CodeSource {
 }
 
 /// One question of the code, as the control that suits it.
-private struct InputRow: View {
+struct InputRow: View {
     let input: CodeInput
+    /// Without its slider, where there's little room.
+    var isShort = false
     let onChange: (RunValue) -> Void
     @State private var draft = ""
     @FocusState private var isWriting: Bool
@@ -254,7 +258,7 @@ private struct InputRow: View {
                 control
             }
             .frame(minHeight: 36)
-            if input.kind == .number, let low = input.min, let high = input.max, high > low {
+            if !isShort, input.kind == .number, let low = input.min, let high = input.max, high > low {
                 Slider(value: Binding(get: { min(max(number, low), high) }, set: { set($0) }), in: low...high)
                     .tint(Theme.accent)
                     .accessibilityLabel(Text(verbatim: input.name))
@@ -459,7 +463,7 @@ struct ResultView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.overdue.opacity(0.09), in: .rect(cornerRadius: 12, style: .continuous))
+        .background(Theme.overdue.opacity(0.09), in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
     }
 }
 

@@ -46,8 +46,8 @@ struct BookmarkBlockView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-            .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
-            .contentShape(.rect(cornerRadius: 14, style: .continuous))
+            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+            .contentShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
         }
         .buttonStyle(.pressable)
         .padding(.vertical, Theme.Space.xxs)

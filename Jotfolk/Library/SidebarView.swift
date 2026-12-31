@@ -6,7 +6,7 @@ import JotfolkDesign
 
 /// The page library: favorites, the page tree and the trash.
 ///
-/// As the iPad and Mac sidebar it also holds Home and search, and selecting a row changes the
+/// As the iPad and Mac sidebar it also holds the places and search, and selecting a row changes the
 /// detail column. As the iPhone Pages tab, selecting a row pushes it.
 struct SidebarView: View {
     enum Mode {
@@ -49,18 +49,11 @@ struct SidebarView: View {
         InkSectionLabel(title, paint: .sky)
     }
 
-    /// The pages others shared with this account, shown apart from its own.
-    private var sharedRoots: Set<UUID> { AccountSpaces.shared.current?.sync.sharedWithMeRoots ?? [] }
-
+    /// Everything at the top; what others shared comes after one's own, whose order it is.
     private var rootPages: [Page] {
-        let shared = sharedRoots
-        return roots.filter { $0.kind != .row && !shared.contains($0.uuid) }.sorted(by: Page.siblingOrder)
-    }
-
-    private var sharedPages: [Page] {
-        let shared = sharedRoots
-        guard !shared.isEmpty else { return [] }
-        return livePages.filter { shared.contains($0.uuid) }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        let shared = AccountSpaces.shared.current?.sync.sharedWithMeRoots ?? []
+        let mine = roots.filter { $0.kind != .row && !shared.contains($0.uuid) }.sorted(by: Page.siblingOrder)
+        return shared.isEmpty ? mine : mine + ProjectsSort.title.sorted(livePages.filter { shared.contains($0.uuid) })
     }
 
     private var searchResults: [Page] {
@@ -82,7 +75,7 @@ struct SidebarView: View {
                 case .page(let id): appModel.show(.page(id))
                 case .folder(let id): appModel.show(.folder(id))
                 case .trash: appModel.show(.trash)
-                case .home, .calendar, .library, nil: break
+                case .calendar, .library, .smart, nil: break
                 }
             })
         }
@@ -101,7 +94,7 @@ struct SidebarView: View {
                 }
                 // The account, at the foot of the sidebar.
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    accountButton
+                    accountRow
                         .background {
                             LinearGradient(stops: [.init(color: Theme.page.opacity(0), location: 0), .init(color: Theme.page, location: 0.24)], startPoint: .top, endPoint: .bottom)
                                 .padding(.top, -16)
@@ -112,19 +105,23 @@ struct SidebarView: View {
                     AccountView().presentationBackground(Theme.page)
                 }
                 .onChange(of: appModel.selection) { showsAccount = false }
+                #if DEBUG
+                .onAppear { if appModel.tab == .account { showsAccount = true } }
+                #endif
                 .navigationTitle("Jotfolk")
         case .tab:
-            // The iPhone Projects tab has its own screen, in Home's style (`ProjectsView`).
+            // The iPhone Projects tab has its own screen (`ProjectsView`).
             ProjectsView()
         }
     }
 
-    private var accountButton: some View {
+    /// Who's in, whatever the screen beside shows.
+    private var accountRow: some View {
         Button {
             showsAccount = true
         } label: {
             HStack(spacing: Theme.Space.s) {
-                AccountAvatar(name: accountName, size: 28)
+                AccountAvatar(name: accountName, size: 28, isMe: true)
                 Text(accountName.isEmpty ? String(localized: "Account") : accountName)
                     .font(.jfBody)
                     .foregroundStyle(Theme.ink)
@@ -148,14 +145,6 @@ struct SidebarView: View {
                     Section {
                         // The open place shows its icon painted, like the open tab on iPhone.
                         Label {
-                            Text("Home")
-                        } icon: {
-                            SidebarInkIcon(paint: .honey, isOpen: appModel.selection == .home) {
-                                GlyphIcon(.home, size: Theme.Icon.m)
-                            }
-                        }
-                        .tag(SidebarItem.home)
-                        Label {
                             Text("Projects")
                         } icon: {
                             SidebarInkIcon(paint: .sky, isOpen: appModel.selection == .library) {
@@ -171,21 +160,21 @@ struct SidebarView: View {
                             }
                         }
                         .tag(SidebarItem.calendar)
-                        // Jot opens beside whatever is selected, so it doesn't take the selection.
+                        // The agents open beside whatever is selected, so they don't take the selection.
                         Button {
                             withAnimation(Theme.Motion.standard) { appModel.toggleJot() }
                         } label: {
                             Label {
                                 HStack {
-                                    Text("Assistant")
+                                    Text("Agents")
                                     Spacer(minLength: Theme.Space.s)
                                     Text(verbatim: "⌘J")
                                         .font(.jfLabel)
                                         .foregroundStyle(Theme.graphite)
                                 }
                             } icon: {
-                                SidebarInkIcon(paint: .peach, isOpen: appModel.isAssistantPresented) {
-                                    AssistantMark.colorIcon(size: Theme.Icon.m)
+                                SidebarInkIcon(paint: .sky, isOpen: appModel.isAssistantPresented) {
+                                    JotTabIcon.image(Crew.shared.front.look.shape).resizable().scaledToFit().frame(width: Theme.Icon.m + 3, height: Theme.Icon.m + 3)
                                 }
                             }
                         }
@@ -198,7 +187,7 @@ struct SidebarView: View {
                     Section {
                         ForEach(favorites) { page in
                             PageRowLabel(page: page)
-                                .tag(SidebarItem.page(page.uuid))
+                                .tag(page.isFolder ? SidebarItem.folder(page.uuid) : .page(page.uuid))
                                 .contextMenu { PageMenuItems(page: page, actions: actions) }
                                 .listRowBackground(rowBackground)
                         }
@@ -227,15 +216,6 @@ struct SidebarView: View {
                     }
                 }
 
-                if !sharedPages.isEmpty {
-                    Section {
-                        PageTree(pages: sharedPages, actions: actions)
-                            .listRowBackground(rowBackground)
-                    } header: {
-                        sectionTitle("Shared with Me")
-                    }
-                }
-
                 Section {
                     Label {
                         Text("Trash")
@@ -254,7 +234,7 @@ struct SidebarView: View {
                     }
                     ForEach(searchResults) { page in
                         PageRowLabel(page: page, showsPath: true)
-                            .tag(SidebarItem.page(page.uuid))
+                            .tag(page.isFolder ? SidebarItem.folder(page.uuid) : .page(page.uuid))
                     }
                     .listRowBackground(rowBackground)
                 } header: {
@@ -319,10 +299,15 @@ struct SidebarView: View {
 
     private func trash(_ page: Page) {
         // Leave the page if it (or an ancestor of it) is being trashed.
-        appModel.leave(pageIDs: page.subtreeIDs)
+        let ids = page.subtreeIDs, isOpen = appModel.visiblePageID.map(ids.contains) ?? false
+        let repository = repository
+        appModel.leave(pageIDs: ids)
         Sounds.delete()
-        withAnimation {
-            repository.trash(page)
+        Task { @MainActor in
+            // The page on screen fades out whole before it's gone.
+            if isOpen { try? await Task.sleep(for: .milliseconds(450)) }
+            guard !page.isDeleted else { return }
+            withAnimation { repository.trash(page) }
         }
     }
 }
@@ -340,6 +325,7 @@ struct PageActions {
     /// Its icon and its paint.
     var look: ((Page) -> Void)? = nil
     var newFolder: ((Page) -> Void)? = nil
+    var export: ((Page) -> Void)? = nil
 }
 
 /// The context-menu items for a page.
@@ -358,34 +344,39 @@ struct PageMenuItems: View {
         let canEdit = share?.role.canEdit ?? true
         // The top of a page someone shared with this account stays where its owner put it.
         let isSharedRoot = share.map { !$0.isMine && $0.rootPage == page.uuid } ?? false
-        if supportsMultipleWindows {
-            Button { openWindow(value: WindowTarget(pageID: page.uuid)) } label: {
-                Label("Open in New Window", glyph: .windowPlus)
+        // What's done most, in a row; the rest under it, in groups.
+        ControlGroup {
+            if canEdit {
+                Button { actions.newSubpage(page) } label: { Label("New Inside", glyph: .plus) }
+                Button { actions.rename(page) } label: { Label("Rename", glyph: .pencil) }
             }
-            Divider()
-        }
-        if canEdit {
-            Button { actions.newSubpage(page) } label: { Label(page.isFolder ? "New Page Inside" : "New Subpage", glyph: .plus) }
-            if page.isFolder, let newFolder = actions.newFolder {
-                Button { newFolder(page) } label: { Label("New Folder Inside", glyph: .folder) }
-            }
-            Button { actions.rename(page) } label: { Label("Rename…", glyph: .pencil) }
-            if let look = actions.look {
-                Button { look(page) } label: { Label("Icon and Color…", glyph: .image) }
+            if !isSharedRoot {
+                Button { actions.toggleFavorite(page) } label: { Label("Favorite", glyph: page.isFavorite ? .starOff : .star) }
             }
         }
-        if !isSharedRoot {
-            Button { actions.toggleFavorite(page) } label: {
-                Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: page.isFavorite ? .starOff : .star)
+        Section {
+            if supportsMultipleWindows {
+                Button { openWindow(value: WindowTarget(pageID: page.uuid)) } label: { Label("Open in New Window", glyph: .windowPlus) }
             }
-        }
-        if page.kind == .document, canEdit {
-            Button { actions.duplicate(page) } label: { Label("Duplicate", glyph: .duplicate) }
+            if canEdit {
+                if page.isFolder, let newFolder = actions.newFolder {
+                    Button { newFolder(page) } label: { Label("New Folder Inside", glyph: .folder) }
+                }
+                if let look = actions.look {
+                    Button { look(page) } label: { Label("Icon and Color…", glyph: .palette) }
+                }
+                if page.kind == .document {
+                    Button { actions.duplicate(page) } label: { Label("Duplicate", glyph: .duplicate) }
+                }
+                if !isSharedRoot {
+                    Button { actions.move(page) } label: { Label("Move To…", glyph: .cornerDownRight) }
+                }
+            }
         }
         if canEdit, !isSharedRoot {
-            Button { actions.move(page) } label: { Label("Move To…", glyph: .folder) }
-            Divider()
-            Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", glyph: .trash) }
+            Section {
+                Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", glyph: .trash) }
+            }
         }
         // Someone else's project can't be trashed from here; it can be left.
         if isSharedRoot, let leave = actions.leave {
@@ -422,10 +413,22 @@ private struct SidebarInkIcon<Icon: View>: View {
     }
 }
 
+private struct SearchGround: ViewModifier {
+    let isGlass: Bool
+
+    func body(content: Content) -> some View {
+        if isGlass { content.glassEffect(.regular.interactive(), in: .capsule) } else { content.background { Color.clear.jfWell(radius: Theme.Radius.control) } }
+    }
+}
+
 /// The sidebar's search field, with the Glyphfolk magnifier (the system's search field
 /// brings its own icons).
-private struct SidebarSearchField: View {
+struct SidebarSearchField: View {
     @Binding var text: String
+    /// Floating over a list, a capsule of the system's glass; in the sidebar, which is glass already, a well.
+    var isGlass = false
+    /// Where it is has been put away: the keyboard goes with it.
+    var isAway = false
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -439,10 +442,18 @@ private struct SidebarSearchField: View {
                 #if os(iOS)
                 .autocorrectionDisabled()
                 #endif
+            if !text.isEmpty {
+                Button { text = "" } label: { GlyphIcon(.close, size: 14).foregroundStyle(Theme.graphite).frame(width: 28, height: 36).contentShape(.rect) }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text("Clear"))
+            }
         }
-        .padding(.horizontal, Theme.Space.m)
-        .frame(height: 36)
-        .jfWell(radius: Theme.Radius.control)
+        .padding(.leading, Theme.Space.m)
+        .padding(.trailing, text.isEmpty ? Theme.Space.m : Theme.Space.xs)
+        .padding(.vertical, Theme.Space.xs)
+        .frame(minHeight: isGlass ? Theme.Control.regular : 36)
+        .modifier(SearchGround(isGlass: isGlass))
+        .onChange(of: isAway) { if isAway { isFocused = false } }
         #if os(macOS)
         .onExitCommand { text = "" }
         #endif

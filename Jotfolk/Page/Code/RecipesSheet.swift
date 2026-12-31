@@ -114,8 +114,8 @@ struct RecipesSheet: View {
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, minHeight: 128, maxHeight: .infinity, alignment: .topLeading)
                         .padding(14)
-                        .jfCard(radius: 20)
-                        .contentShape(.rect(cornerRadius: 20))
+                        .jfCard(radius: Theme.Radius.panel)
+                        .contentShape(.rect(cornerRadius: Theme.Radius.panel))
                     }
                     .buttonStyle(.pressableCard)
                     .jfArrival(start + index, rise: 10)

@@ -7,6 +7,10 @@ import JotfolkDesign
 @main
 struct JotfolkApp: App {
     init() {
+        #if os(iOS)
+        // First of all: nothing may draw words before it.
+        TextEngine.prepare()
+        #endif
         Sounds.prepare()
         DatabaseFormulas.connect()
         #if os(iOS)
@@ -14,12 +18,13 @@ struct JotfolkApp: App {
         // bars keep their system glass.
         UINavigationBar.appearance().largeTitleTextAttributes = [.kern: -0.6]
         UINavigationBar.appearance().titleTextAttributes = [.kern: -0.2]
-        // Pulling to refresh grows a garden instead (`PullGarden`).
-        UIRefreshControl.appearance().tintColor = .clear
         #endif
         // Before launch finishes, so a tap on a reminder that started the app gets through,
         // and the signed-in account's space is open for it.
         ReminderScheduler.shared.prepare()
+        #if os(iOS)
+        LiveIsland.shared.start()
+        #endif
         #if DEBUG
         // `-screenshots`: the sample pages without an account, for screenshots in the
         // simulator. Nothing syncs.
@@ -36,6 +41,7 @@ struct JotfolkApp: App {
         // and each of those keeps its own navigation (see `WindowRoot`).
         WindowGroup(for: WindowTarget.self) { $target in
             SignInGate(target: target)
+                .environment(\.locale, .written)
         }
         #if os(macOS)
         .defaultSize(width: 1180, height: 760)
@@ -44,6 +50,10 @@ struct JotfolkApp: App {
             AppCommands(spaces: AccountSpaces.shared)
             PageCommands()
         }
+        #if os(iOS)
+        // Now and then, with the app closed, a look for what the agents brought.
+        .backgroundTask(.appRefresh(AgentNotices.taskID)) { await AgentNotices.refreshInBackground() }
+        #endif
         #if os(macOS)
         // ⌘, : the settings from Account, in a window of their own.
         Settings {
@@ -72,7 +82,7 @@ struct SignInGate: View {
                     .id(space.userID)
                     .transition(.opacity)
             } else if account.isSignedIn, let failure = spaces.failure {
-                SpaceFailure(message: failure)
+                SpaceFailure(message: failure).transition(.opacity)
             } else if !account.isSignedIn {
                 SignInScreen().transition(.opacity)
             }
@@ -80,19 +90,36 @@ struct SignInGate: View {
         .background(Theme.page)
         .preferredColorScheme(appearance.colorScheme)
         .animation(Theme.Motion.gentle, value: spaces.current?.userID)
+        // The way in fades as soon as the session is here, before the account's pages open.
+        .animation(Theme.Motion.gentle, value: account.isSignedIn)
+        .animation(Theme.Motion.gentle, value: spaces.failure)
         .onChange(of: account.isSignedIn ? account.session?.userID : nil) {
             spaces.follow(account)
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                // Back from iOS's Settings, or from saying yes to notifications: what waited, rings.
+                ReminderScheduler.shared.refreshSoon(after: .zero)
+                spaces.current?.appModel.sawThread()
+                #if os(iOS)
+                spaces.current?.takeShared()
+                #endif
+                if let space = spaces.current { space.appModel.assistant.goOnIfCut(context: space.container.mainContext) }
                 Task {
                     await account.renewIfNeeded()
                     spaces.current?.sync.resume()
-                    await spaces.current?.refreshName(account)
+                    Watches.shared.wake()
+                    await spaces.current?.refreshProfile(account)
                 }
             case .background:
+                Watches.shared.leave()
                 spaces.current?.sync.pause()
+                #if os(iOS)
+                PhoneSearch.shared.refresh()
+                spaces.current?.setDesk()
+                AgentNotices.schedule()
+                #endif
             default:
                 break
             }
@@ -124,10 +151,10 @@ private struct SpaceFailure: View {
 }
 
 /// What a window opens on (Mac and iPad). The first window has none and shows the account's
-/// own navigation; one opened later gets its own, starting on a page or on Home.
+/// own navigation; one opened later gets its own, starting on a page or on Projects.
 struct WindowTarget: Hashable, Codable {
     var pageID: UUID?
-    /// Tells two windows on Home apart.
+    /// Tells two windows on Projects apart.
     var id = UUID()
 }
 
@@ -196,13 +223,13 @@ struct AppCommands: Commands {
                 .keyboardShortcut("]", modifiers: .command)
                 .disabled(appModel?.canGoForward != true)
             Divider()
-            Button("Home") { appModel?.go(to: .home) }
+            Button("Projects") { appModel?.go(to: .library) }
                 .keyboardShortcut("1", modifiers: .command)
                 .disabled(!isOpen)
             Button("Calendar") { appModel?.go(to: .calendar) }
                 .keyboardShortcut("2", modifiers: .command)
                 .disabled(!isOpen)
-            Button("Assistant") { appModel?.toggleJot() }
+            Button("Agents") { appModel?.toggleJot() }
                 .keyboardShortcut("j", modifiers: .command)
                 .disabled(!isOpen)
             Button("Trash") { appModel?.go(to: .trash) }

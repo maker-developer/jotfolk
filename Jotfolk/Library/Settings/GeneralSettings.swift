@@ -10,10 +10,12 @@ struct GeneralSettings: View {
     @AppStorage(Preferences.Key.weekStart) private var weekStart = WeekStart.system
 
     var body: some View {
-        SettingsPage("General", summary: "How Jotfolk looks and how it counts the days.", ink: .sky, glyph: .settings) {
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                SectionLabel("Appearance")
-                    .padding(.leading, Theme.Space.xs)
+        SettingsPage("General") {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                Text("Appearance")
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.graphite)
+                    .accessibilityAddTraits(.isHeader)
                 HStack(spacing: Theme.Space.m) {
                     ForEach(Appearance.allCases, id: \.self) { option in
                         AppearanceSwatch(option: option, isChosen: appearance == option) {
@@ -22,25 +24,22 @@ struct GeneralSettings: View {
                     }
                 }
                 .jfFeedback(.jfSelect, trigger: appearance)
-                Text("Only on this device.")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.graphite)
-                    .padding(.horizontal, Theme.Space.xs)
             }
 
-            SettingsGroup("Calendar", footer: Text("Calendars, timelines and date pickers start their weeks on this day.")) {
-                SettingsMenu(Text("Week Starts On"), selection: $weekStart) {
+            SettingsGroup {
+                SettingsMenu(Text("Week Starts On"), selection: $weekStart.animation(Theme.Motion.standard)) {
                     Text("Region Default").tag(WeekStart.system)
                     Text("Monday").tag(WeekStart.monday)
                     Text("Sunday").tag(WeekStart.sunday)
                     Text("Saturday").tag(WeekStart.saturday)
                 }
+                WeekStrip(start: weekStart)
             }
 
             #if os(iOS)
-            SettingsGroup("Language", footer: Text("Jotfolk speaks English and Spanish. The language is chosen in the iPhone's settings for the app.")) {
+            SettingsGroup {
                 Button(action: openAppSettings) {
-                    SettingsRow(Text("Language"), detail: Locale.current.localizedString(forLanguageCode: Locale.current.language.languageCode?.identifier ?? "")?.localizedCapitalized, opens: true)
+                    SettingsRow(Text("App Language"), detail: Locale.current.localizedString(forLanguageCode: Locale.current.language.languageCode?.identifier ?? "")?.localizedCapitalized, opens: true)
                 }
                 .buttonStyle(.pressableRow)
             }
@@ -55,9 +54,31 @@ struct GeneralSettings: View {
     #endif
 }
 
+/// The week as calendars show it, its days changing places when it begins on another.
+private struct WeekStrip: View {
+    let start: WeekStart
+
+    var body: some View {
+        let calendar = start.applied(to: .current)
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        let days = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 }
+        HStack(spacing: 0) {
+            ForEach(days, id: \.self) { day in
+                Text(verbatim: symbols[day])
+                    .font(.footnote.weight(day == days[0] ? .semibold : .regular))
+                    .foregroundStyle(day == days[0] ? Theme.accent : Theme.graphite)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.vertical, Theme.Space.row)
+        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
 /// One appearance as a tiny sheet of paper: a title line, a few lines of text and the ink-blue
-/// dot, in that appearance's colors ("System" is half and half). The chosen one sits on a
-/// patch of sky paint and its name is in ink.
+/// dot, in that appearance's colors ("System" is half and half). The chosen one has its edge and
+/// its name in ink.
 private struct AppearanceSwatch: View {
     let option: Appearance
     let isChosen: Bool
@@ -66,22 +87,13 @@ private struct AppearanceSwatch: View {
     var body: some View {
         Button(action: choose) {
             VStack(spacing: Theme.Space.s) {
-                ZStack {
-                    // The paint under the chosen sheet, laid by hand.
-                    InkPatch(paint: .sky, pooled: false, strength: 0.8)
-                        .padding(-10)
-                        .opacity(isChosen ? 0.75 : 0)
-                        .scaleEffect(isChosen ? 1 : 0.7)
-                    sheet
-                        .clipShape(.rect(cornerRadius: 10, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(isChosen ? Theme.accent : Theme.line, lineWidth: isChosen ? 1.5 : 0.75)
-                        }
-                        .shadow(color: .black.opacity(0.08), radius: 6, y: 3)
-                        .rotationEffect(.degrees(isChosen ? -2 : 0))
-                }
-                .frame(height: 104)
+                sheet
+                    .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                            .strokeBorder(isChosen ? Theme.accent : Theme.line, lineWidth: isChosen ? 2 : 0.75)
+                    }
+                    .frame(height: 104)
                 Text(name)
                     .font(.footnote.weight(isChosen ? .semibold : .regular))
                     .foregroundStyle(isChosen ? Theme.ink : Theme.graphite)

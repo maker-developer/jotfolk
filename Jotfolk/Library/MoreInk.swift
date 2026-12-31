@@ -182,28 +182,6 @@ extension InkScene {
         )
     }()
 
-    /// An agent that hasn't started yet: a small robot dozing, its Zzz (`InkAccent.zzz`) rising.
-    static let sleepingBot: InkScene = {
-        var path = groundLine(214, from: 70, to: 254)
-        path.addRoundedRect(in: CGRect(x: 120, y: 108, width: 80, height: 70), cornerSize: CGSize(width: 18, height: 18))
-        // Antenna, ears, closed eyes and a small mouth.
-        path.move(to: q(160, 108)); path.addCurve(to: q(162, 88), control1: q(158, 100), control2: q(164, 94))
-        path.addEllipse(in: CGRect(x: 156, y: 76, width: 12, height: 12))
-        path.addRoundedRect(in: CGRect(x: 110, y: 130, width: 10, height: 26), cornerSize: CGSize(width: 4, height: 4))
-        path.addRoundedRect(in: CGRect(x: 200, y: 130, width: 10, height: 26), cornerSize: CGSize(width: 4, height: 4))
-        path.move(to: q(136, 138)); path.addQuadCurve(to: q(152, 138), control: q(144, 146))
-        path.move(to: q(168, 138)); path.addQuadCurve(to: q(184, 138), control: q(176, 146))
-        path.move(to: q(154, 160)); path.addQuadCurve(to: q(166, 160), control: q(160, 163))
-        // Its body, under a blanket's fold.
-        path.addRoundedRect(in: CGRect(x: 128, y: 180, width: 64, height: 32), cornerSize: CGSize(width: 10, height: 10))
-        path.move(to: q(118, 196)); path.addQuadCurve(to: q(202, 194), control: q(160, 206))
-        return InkScene(
-            grid: CGSize(width: 320, height: 240), ground: 214,
-            patches: [patch(.honey, q(160, 144), 46, 40), patch(.sage, q(160, 200), 44, 14, flip: true), patch(.peach, q(162, 82), 10, 10)],
-            lines: path
-        )
-    }()
-
     /// Welcome: a desk with an open notebook and its lamp on (`InkAccent.glow`).
     static let welcome: InkScene = {
         var path = groundLine(214)

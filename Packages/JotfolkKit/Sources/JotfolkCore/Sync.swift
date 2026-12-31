@@ -268,10 +268,10 @@ public enum SyncAPI {
 
     /// Stores a file. If it's already there (same name, same bytes), the server says so and
     /// that counts as done: see `uploadSucceeded`.
-    public static func upload(_ config: CloudConfig, accessToken: String, userID: String, hash: String, data: Data) -> URLRequest {
+    public static func upload(_ config: CloudConfig, accessToken: String, userID: String, hash: String, data: Data, type: String = "application/octet-stream") -> URLRequest {
         var request = request(config, accessToken: accessToken, path: "storage/v1/object/\(bucket)/\(filePath(userID: userID, hash: hash))", timeout: 120)
         request.httpMethod = "POST"
-        request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        request.setValue(type, forHTTPHeaderField: "Content-Type")
         request.httpBody = data
         return request
     }

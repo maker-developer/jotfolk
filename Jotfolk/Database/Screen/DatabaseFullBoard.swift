@@ -32,16 +32,16 @@ struct DatabaseFullBoard: View {
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: Theme.Space.m) {
                         ForEach(groups, id: \.option?.id) { group in
-                            column(group.option, group.rows, property, columns, width: width, height: room.size.height)
+                            column(group.option, group.rows, property, columns, width: width, height: room.size.height, foot: room.safeAreaInsets.bottom)
                                 .id(group.option?.id ?? Self.none)
                         }
                         if canEdit, property.type != .person {
                             Button { newColumn = ""; isNamingColumn = true } label: {
                                 Label("New Column", glyph: .plus)
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(.system(size: Theme.Size.label, weight: .medium))
                                     .foregroundStyle(Theme.graphite)
                                     .frame(width: 150, height: 46)
-                                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [4, 4])) }
+                                    .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [4, 4])) }
                                     .contentShape(.rect)
                             }
                             .buttonStyle(.pressable)
@@ -54,6 +54,8 @@ struct DatabaseFullBoard: View {
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition($position)
                 .scrollIndicators(.hidden)
+                // The columns go on behind the glass, to the edge of the screen.
+                .ignoresSafeArea(.container, edges: .bottom)
             }
             .jfFeedback(.jfSelect, trigger: over)
             // A column held over long enough comes to the middle, so the next ones can be reached.
@@ -77,7 +79,7 @@ struct DatabaseFullBoard: View {
         }
     }
 
-    private func column(_ option: PropertyOption?, _ rows: [Page], _ property: PropertyDefinition, _ columns: [DatabaseColumn], width: CGFloat, height: CGFloat) -> some View {
+    private func column(_ option: PropertyOption?, _ rows: [Page], _ property: PropertyDefinition, _ columns: [DatabaseColumn], width: CGFloat, height: CGFloat, foot: CGFloat) -> some View {
         let id = option?.id ?? Self.none
         let start = option.map { [property.uuid: CellValue(optionIDs: [$0.id])] } ?? [:]
         let paint = option?.color.chart ?? Theme.graphite
@@ -86,9 +88,9 @@ struct DatabaseFullBoard: View {
                 if let option, property.type == .person { PersonChip(option: option, compact: true) } else {
                     Circle().fill(paint).frame(width: 8, height: 8)
                     Text(verbatim: option?.name ?? String(localized: "No \(property.name)"))
-                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                        .font(.system(size: Theme.Size.control, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
                 }
-                Text(verbatim: "\(rows.count)").font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.graphite).contentTransition(.numericText())
+                Text(verbatim: "\(rows.count)").font(.system(size: Theme.Size.label)).monospacedDigit().foregroundStyle(Theme.graphite).contentTransition(.numericText())
                 Spacer(minLength: 0)
                 total(rows)
                 if canEdit { columnMenu(option, property) }
@@ -113,7 +115,7 @@ struct DatabaseFullBoard: View {
                     if canEdit, !model.isPicking {
                         Button { model.capture(with: start) } label: {
                             Label("New", glyph: .plus)
-                                .font(.system(size: 14)).foregroundStyle(Theme.graphite)
+                                .font(.system(size: Theme.Size.label)).foregroundStyle(Theme.graphite)
                                 .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
                                 .padding(.horizontal, Theme.Space.s)
                                 .contentShape(.rect)
@@ -126,12 +128,13 @@ struct DatabaseFullBoard: View {
                 .padding(.bottom, Theme.Space.s)
                 .frame(minHeight: max(height - 46 - Theme.Space.xl, 0), alignment: .top)
             }
+            .contentMargins(.bottom, foot, for: .scrollContent)
             .scrollIndicators(.hidden)
         }
-        .frame(width: width, height: max(height - Theme.Space.xl, 0))
-        .background(option?.color.fill.opacity(0.42) ?? Theme.paper, in: .rect(cornerRadius: 18))
-        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(over == id ? Theme.accent : .clear, lineWidth: 2) }
-        .clipShape(.rect(cornerRadius: 18))
+        .frame(width: width, height: max(height + foot - Theme.Space.xl, 0))
+        .background(option?.color.fill.opacity(0.42) ?? Theme.paper, in: .rect(cornerRadius: Theme.Radius.card))
+        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(over == id ? Theme.accent : .clear, lineWidth: 2) }
+        .clipShape(.rect(cornerRadius: Theme.Radius.card))
         .dropDestination(for: String.self) { items, _ in drop(items, on: option, before: nil, property) } isTargeted: { isOver in
             if isOver { over = id } else if over == id { over = nil }
         }
@@ -143,7 +146,7 @@ struct DatabaseFullBoard: View {
         if let number = view.settings.boardTotal.flatMap(model.database.property), number.type == .number {
             let sum = rows.reduce(0) { $0 + (model.repository.storedValue(of: number.uuid, in: $1).number ?? 0) }
             Text(verbatim: number.settings.text(sum))
-                .font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.ink2).lineLimit(1)
+                .font(.system(size: Theme.Size.label, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.ink2).lineLimit(1)
                 .contentTransition(.numericText())
                 .padding(.trailing, canEdit ? 0 : Theme.Space.m)
         }
@@ -180,7 +183,6 @@ struct DatabaseFullBoard: View {
             if let next { model.repository.moveRow(row, before: next) }
             return []
         }
-        if property.type == .person { Assignments.tell(value.optionIDs.filter { !had.contains($0) }, row: row, in: property) }
         Sounds.play(.drop)
         withAnimation(Theme.Motion.standard) { position.scrollTo(id: option?.id ?? Self.none, anchor: .center) }
         return true
@@ -197,7 +199,7 @@ struct DatabaseFullBoard: View {
                 HStack(spacing: 6) {
                     if row.icon != nil { PageIconView(row.icon, size: 16).foregroundStyle(Theme.graphite) }
                     Text(verbatim: row.displayTitle)
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: Theme.Size.control, weight: .medium))
                         .foregroundStyle(row.title.isEmpty ? Theme.graphite : Theme.ink)
                         .multilineTextAlignment(.leading)
                 }
@@ -209,8 +211,8 @@ struct DatabaseFullBoard: View {
             }
             .padding(Theme.Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isPicked ? Theme.accentWash : Theme.card, in: .rect(cornerRadius: 13))
-            .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(isPicked ? Theme.accent : Theme.line, lineWidth: isPicked ? 1.5 : 0.75) }
+            .background(isPicked ? Theme.accentWash : Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
+            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(isPicked ? Theme.accent : Theme.line, lineWidth: isPicked ? 1.5 : 0.75) }
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)

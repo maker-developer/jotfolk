@@ -1,15 +1,17 @@
 #if os(iOS)
 import SwiftUI
+import SwiftData
 import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 import UIKit
 
-/// What + offers (iPhone): the screen goes soft and one drop of Liquid Glass for each format
-/// comes out of the +, which turns into a ×. Every drop carries the format's own face. The two
-/// things that aren't formats, asking the assistant and importing, wait as small round glass at
-/// the foot. It lies over the tab's screen and under the bar, so the bar stays crisp; a tap
-/// anywhere else, the × or another tab puts it away.
+/// What + offers (iPhone): the screen goes soft and a tile of Liquid Glass for each format comes out
+/// of the +, which turns into a ×. Three columns, from what's made most to what's made least: the
+/// three of every day, large; what's jotted down; what goes to an office; what's built, and importing,
+/// which isn't a format and so has no face. Every name is whole and on one line. It lies over the
+/// tab's screen and under the bar, so the bar stays crisp; a tap anywhere else, the × or another tab
+/// puts it away.
 struct CreateMenu: View {
     /// A form to fill in first (a to-do, a reminder, a project), or the importer.
     let onForm: (CreateSheet.Step) -> Void
@@ -21,16 +23,33 @@ struct CreateMenu: View {
 
     /// In the tree, from the moment + is tapped until the last drop is back in it.
     @State private var isShown = false
-    /// Out of the + and in place, still round drops with only their faces.
+    /// Out of the + and in place.
     @State private var isOut = false
-    /// Opened, each with its name.
-    @State private var isWide = false
     @State private var chosen: PageFormat?
+    @State private var width: CGFloat = 370
+    @Environment(\.dynamicTypeSize) private var type
 
-    /// From the top down: what's made most is nearest the thumb.
-    static let formats: [PageFormat] = [.reminder, .todo, .project, .drawing, .database, .sheet, .checklist, .document]
+    /// Something to make, or something to bring in.
+    private enum Option: Hashable {
+        case make(PageFormat), bring
 
-    private static let height: CGFloat = 48
+        var title: LocalizedStringResource {
+            switch self {
+            // Beside its face, the one word says it.
+            case .make(.project): "Code"
+            case .make(let format): format.title
+            case .bring: "Import"
+            }
+        }
+    }
+
+    private static let main: [Option] = [.make(.document), .make(.todo), .make(.meeting)]
+    private static let rest: [Option] = [
+        .make(.checklist), .make(.reminder), .make(.drawing),
+        .make(.paper), .make(.sheet), .make(.deck),
+        .make(.database), .make(.project), .bring,
+    ]
+
     private static let gap: CGFloat = 10
 
     var body: some View {
@@ -60,13 +79,11 @@ struct CreateMenu: View {
             try? await Task.sleep(for: .milliseconds(16))
             guard appModel.isCreating else { return }
             isOut = true
-            isWide = true
         }
     }
 
     private func close() {
         guard isShown else { return }
-        isWide = false
         isOut = false
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(460))
@@ -74,20 +91,10 @@ struct CreateMenu: View {
         }
     }
 
-    /// The drop nearest the + leaves first and comes back last.
-    private func motion(_ place: Int) -> Animation {
-        if reduceMotion { return .easeOut(duration: 0.2) }
-        return isOut
-            ? .spring(duration: 0.4, bounce: 0.22).delay(Double(place) * 0.036)
-            : .spring(duration: 0.3, bounce: 0).delay(0.1 + Double(Self.formats.count - place) * 0.008)
-    }
-
-    /// Opening, once its drop is nearly there; closing comes before it leaves.
-    private func widening(_ place: Int) -> Animation {
-        if reduceMotion { return .easeOut(duration: 0.2) }
-        return isWide
-            ? .spring(duration: 0.36, bounce: 0.18).delay(0.27 + Double(place) * 0.036)
-            : .spring(duration: 0.16, bounce: 0)
+    /// The one nearest the + leaves first and comes back last.
+    private func motion(_ far: CGFloat) -> Animation {
+        if reduceMotion { return Theme.Motion.quick }
+        return isOut ? Theme.Motion.lively.delay(far * 0.15) : Theme.Motion.standard.delay((1 - far) * 0.07)
     }
 
     // MARK: - Parts
@@ -99,7 +106,7 @@ struct CreateMenu: View {
         }
         .ignoresSafeArea()
         .opacity(isOut ? 1 : 0)
-        .animation(.easeOut(duration: isOut ? 0.28 : 0.3), value: isOut)
+        .animation(Theme.Motion.standard, value: isOut)
         .contentShape(.rect)
         .onTapGesture { appModel.isCreating = false }
         // The × in the bar is what closes it for VoiceOver.
@@ -107,27 +114,41 @@ struct CreateMenu: View {
     }
 
     private var drops: some View {
-        ScrollView {
-            GlassEffectContainer(spacing: Self.gap * 0.8) {
-                VStack(alignment: .trailing, spacing: Self.gap) {
-                    ForEach(Array(Self.formats.enumerated()), id: \.element) { index, format in
-                        drop(format, place: Self.formats.count - index)
+        // With very large letters each is a line of its own, with all the width for its name.
+        let isLarge = type.isAccessibilitySize, room = min(width, 460) - 2 * Theme.Space.edge
+        let columns = isLarge ? 1 : 3, tall: CGFloat = isLarge ? 64 : 112, low: CGFloat = isLarge ? 64 : 84
+        let wide = (room - CGFloat(columns - 1) * Self.gap) / CGFloat(columns)
+        let lines = (Self.main.count + columns - 1) / columns, rows = (Self.rest.count + columns - 1) / columns
+        let height = CGFloat(lines) * (tall + Self.gap) + CGFloat(rows) * (low + Self.gap) - Self.gap
+        let space = isLarge ? wide - 46 - Theme.Space.m - 2 * Theme.Space.l : wide - 2 * Theme.Space.s
+        let mainName = nameSize(.callout, .semibold, of: isLarge ? Self.main + Self.rest : Self.main, in: space)
+        let restName = isLarge ? mainName : nameSize(.footnote, .medium, of: Self.rest, in: space)
+        /// From its place to the +, at the bar's end.
+        func way(_ x: CGFloat, _ y: CGFloat) -> CGSize { CGSize(width: room - 22 - x, height: height + 52 - y) }
+        func place(_ index: Int, _ tile: CGFloat) -> CGPoint { CGPoint(x: CGFloat(index % columns) * (wide + Self.gap), y: CGFloat(index / columns) * (tile + Self.gap)) }
+        return ScrollView {
+            GlassEffectContainer(spacing: Self.gap * 0.6) {
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(Self.main.enumerated()), id: \.element) { index, option in
+                        let at = place(index, tall)
+                        tile(option, size: CGSize(width: wide, height: tall), face: 46, font: .system(size: mainName, weight: .semibold), way: way(at.x + wide / 2, at.y + tall / 2), of: height)
+                            .offset(x: at.x, y: at.y)
                     }
-                    HStack(spacing: Self.gap) {
-                        round("Import", symbol: "square.and.arrow.down", place: 1) {
-                            appModel.isCreating = false
-                            onImport()
-                        }
-                        round("Ask the Assistant", glyph: .bulb, place: 0) { ask() }
+                    ForEach(Array(Self.rest.enumerated()), id: \.element) { index, option in
+                        let at = place(index, low), y = CGFloat(lines) * (tall + Self.gap) + at.y
+                        tile(option, size: CGSize(width: wide, height: low), face: 36, font: .system(size: restName, weight: .medium), way: way(at.x + wide / 2, y + low / 2), of: height)
+                            .offset(x: at.x, y: y)
                     }
                 }
-                .padding(.horizontal, Theme.Space.l)
+                .frame(width: room, height: height, alignment: .topLeading)
+                .padding(.horizontal, Theme.Space.edge)
                 .padding(.bottom, Theme.Space.m)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-        // Large text or a short screen scrolls; otherwise it simply sits at the foot.
-        .defaultScrollAnchor(.bottom)
+        // It sits at the foot. Large text or a short screen scrolls, from what's made most.
+        .defaultScrollAnchor(.bottom, for: .alignment)
+        .defaultScrollAnchor(.top, for: .initialOffset)
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
@@ -135,69 +156,52 @@ struct CreateMenu: View {
         // The empty part of the list too.
         .contentShape(.rect)
         .onTapGesture { appModel.isCreating = false }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .allowsHitTesting(isOut)
     }
 
-    private func drop(_ format: PageFormat, place: Int) -> some View {
-        Button {
-            chosen = format
-            make(format)
-        } label: {
-            HStack(spacing: 0) {
-                FormatFace(format: format, size: 32, painted: isStillOrOut ? 1 : 0)
-                    .scaleEffect(isStillOrOut ? 1 : 0.4)
-                    .rotationEffect(.degrees(isStillOrOut ? 0 : -30))
-                    .opacity(isOut ? 1 : 0)
-                    .animation(motion(place), value: isOut)
-                    .padding(.leading, Theme.Space.s)
-                Text(format.title)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.leading, 10)
-                    .padding(.trailing, Theme.Space.l + 2)
-                    .opacity(isWide ? 1 : 0)
-                    .frame(width: isWide || reduceMotion ? nil : Theme.Space.s, alignment: .leading)
-                    .clipped()
-            }
-            .frame(minHeight: Self.height)
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .animation(widening(place), value: isWide)
-        // Opening keeps its own time, apart from the flight's.
-        .geometryGroup()
-        .modifier(Leaving(isOut: isOut, travel: CGSize(width: -12, height: CGFloat(place) * (Self.height + Self.gap) + 60), animation: motion(place), isStill: reduceMotion))
-        .accessibilityHint(Text(format.detail))
+    /// The size at which the longest of these names is whole on its line: the same for all of them, so
+    /// none is cut, split in two or smaller than its neighbors, whatever the language or the iPhone.
+    private func nameSize(_ style: UIFont.TextStyle, _ weight: UIFont.Weight, of options: [Option], in room: CGFloat) -> CGFloat {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(min(type, .accessibility2)))
+        let size = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits).pointSize, font = UIFont.systemFont(ofSize: size, weight: weight)
+        let widest = options.map { (String(localized: $0.title) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        return widest > room ? size * room / widest : size
     }
 
-    private func round(_ title: LocalizedStringKey, symbol: String? = nil, glyph: Glyph? = nil, place: Int, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Group {
-                if let glyph {
-                    GlyphIcon(glyph, size: 22, weight: GlyphStroke.control)
-                } else if let symbol {
-                    Image(systemName: symbol).font(.system(size: 18, weight: .regular))
+    /// Its face and its name under it, or beside it with very large letters.
+    private func tile(_ option: Option, size: CGSize, face: CGFloat, font: Font, way: CGSize, of height: CGFloat) -> some View {
+        let isLine = type.isAccessibilitySize
+        let layout = isLine ? AnyLayout(HStackLayout(spacing: Theme.Space.m)) : AnyLayout(VStackLayout(spacing: face > 40 ? 9 : 7))
+        return Button { choose(option) } label: {
+            layout {
+                Group {
+                    if case .make(let format) = option {
+                        FormatFace(format: format, size: face)
+                    } else {
+                        Image(systemName: "square.and.arrow.down").font(.system(size: face * 0.62, weight: .medium)).foregroundStyle(Theme.graphite).accessibilityHidden(true)
+                    }
                 }
+                .frame(width: isLine ? 46 : face, height: face)
+                Text(option.title).font(font).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .foregroundStyle(Theme.ink)
-            .opacity(isWide ? 1 : 0)
-            .animation(widening(place), value: isWide)
-            .frame(width: Self.height, height: Self.height)
-            .contentShape(.circle)
+            .padding(.horizontal, isLine ? Theme.Space.l : Theme.Space.xs)
+            .frame(width: size.width, height: size.height, alignment: isLine ? .leading : .center)
+            .contentShape(.rect(cornerRadius: Theme.Radius.panel, style: .continuous))
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
-        .modifier(Leaving(isOut: isOut, travel: CGSize(width: CGFloat(place) * (Self.height + Self.gap) - 12, height: 60), animation: motion(place), isStill: reduceMotion))
-        .accessibilityLabel(Text(title))
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+        .modifier(Leaving(isOut: isOut, travel: way, animation: motion(way.height / (height + 60)), isStill: reduceMotion))
+        .accessibilityLabel(Text(option.title))
+        .accessibilityHint(hint(option))
     }
 
-    private var isStillOrOut: Bool { isOut || reduceMotion }
+    private func hint(_ option: Option) -> Text {
+        if case .make(let format) = option { Text(format.detail) } else { Text(verbatim: "") }
+    }
 
-    /// Behind the + until it's let out.
+    /// Behind the +, no larger than it, until it's let out.
     private struct Leaving: ViewModifier {
         let isOut: Bool
         let travel: CGSize
@@ -206,6 +210,7 @@ struct CreateMenu: View {
 
         func body(content: Content) -> some View {
             content
+                .scaleEffect(isOut || isStill ? 1 : 0.3)
                 .offset(isOut || isStill ? .zero : travel)
                 .opacity(isOut ? 1 : 0)
                 .animation(animation, value: isOut)
@@ -214,12 +219,15 @@ struct CreateMenu: View {
 
     // MARK: - Making
 
-    private func ask() {
-        appModel.isCreating = false
-        if !appModel.assistant.messages.isEmpty, !appModel.assistant.isThinking {
-            appModel.assistant.startNewConversation()
+    private func choose(_ option: Option) {
+        switch option {
+        case .make(let format):
+            chosen = format
+            make(format)
+        case .bring:
+            appModel.isCreating = false
+            onImport()
         }
-        appModel.openJot()
     }
 
     private func make(_ format: PageFormat) {
@@ -231,8 +239,8 @@ struct CreateMenu: View {
         case .project: return form(.project)
         case .document:
             appModel.isCreating = false
-            // A page doesn't open over the assistant's chat: it goes to Home.
-            if appModel.tab == .jot { appModel.tab = .home }
+            // A page doesn't open over the assistant's chat: it goes to Projects.
+            if appModel.tab == .jot { appModel.tab = .projects }
             appModel.newPageRequest += 1
             return
         case .checklist:
@@ -241,6 +249,9 @@ struct CreateMenu: View {
         case .drawing:
             page = repository.createPage(icon: Glyph.penNib.rawValue)
             repository.insertCanvas(in: page, after: nil)
+        case .paper: page = repository.makePaper()
+        case .deck: page = repository.makeDeck()
+        case .meeting: page = repository.makeMeeting()
         case .sheet:
             page = repository.createPage(icon: Glyph.spreadsheet.rawValue)
             repository.insertSheet(in: page, after: nil, sheetName: String(localized: "Sheet 1"))
@@ -249,7 +260,7 @@ struct CreateMenu: View {
         }
         try? modelContext.save()
         appModel.isCreating = false
-        if appModel.tab == .jot { appModel.tab = .home }
+        if appModel.tab == .jot { appModel.tab = .projects }
         Sounds.play(.create)
         appModel.open(page)
     }

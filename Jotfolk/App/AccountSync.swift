@@ -30,7 +30,7 @@ final class AccountSync {
     let live: LiveSync
     /// The pages this account shares, and those shared with it, as the server last said.
     private(set) var shares: [ShareInfo] = []
-    /// Comments on the account's pages, and its activity.
+    /// Comments on the account's pages.
     let comments: CommentStore
     /// The account's pages published to the web.
     let published = PublishStore()
@@ -46,6 +46,8 @@ final class AccountSync {
     @ObservationIgnored private var saveObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var isStopped = false
     @ObservationIgnored private var claimedInvites = false
+    /// Whether the pictures still to come have been looked for since the app came to the front.
+    @ObservationIgnored private var hasLookedForPictures = false
     /// When the list of shared pages was last asked for, and whether it must be asked again
     /// at the next sync (the server said it changed, or this device changed it).
     @ObservationIgnored private var sharesLoadedAt: Date?
@@ -71,12 +73,19 @@ final class AccountSync {
         self.comments = comments
         let side = SyncSide(
             kind: .conversation,
-            pending: { await conversations.pendingRecords() },
-            sent: { records in await conversations.sent(records) },
+            pending: { await conversations.pendingRecords() + Crew.shared.kept.pendingRecords(for: userID) + Known.shared.kept.pendingRecords(for: userID) + Watches.shared.kept.pendingRecords(for: userID) },
+            sent: { records in
+                await conversations.sent(records)
+                await Crew.shared.kept.sent(records, for: userID)
+                await Known.shared.kept.sent(records, for: userID)
+                await Watches.shared.kept.sent(records, for: userID)
+            },
             apply: { records in
                 await MainActor.run {
-                    let changed = conversations.apply(records)
-                    if !changed.isEmpty { assistant.conversationsSynced(changed) }
+                    Crew.shared.kept.apply(records, for: userID)
+                    Known.shared.kept.apply(records, for: userID)
+                    Watches.shared.kept.apply(records, for: userID)
+                    if conversations.apply(records) { assistant.threadSynced() }
                 }
             }
         )
@@ -89,15 +98,15 @@ final class AccountSync {
             accessToken: { force in try await CloudAccount.shared.accessToken(for: userID, force: force) }
         )
         conversations.onChange = { [weak self] in self?.syncSoon() }
+        Crew.shared.kept.onChange = { [weak self] in self?.syncSoon() }
+        Known.shared.kept.onChange = { [weak self] in self?.syncSoon() }
+        Watches.shared.kept.onChange = { [weak self] in self?.syncSoon() }
         live.onChanged = { [weak self] in self?.syncNow() }
         live.onComments = { page in
             Task {
                 if let page { await comments.refresh(page: page) }
                 await comments.refreshCounts(force: true)
             }
-        }
-        live.onActivity = {
-            Task { await comments.refreshActivity(force: true) }
         }
         live.onSharesChanged = { [weak self] in
             self?.sharesStale = true
@@ -135,12 +144,14 @@ final class AccountSync {
     /// The app came to the front: sync now, then every half minute.
     func resume() {
         guard !isStopped else { return }
+        PictureBringer.tryAgain()
+        hasLookedForPictures = false
         syncNow()
         Task { [comments, published, forms] in
-            await comments.refreshActivity()
             await comments.refreshCounts()
             await published.refresh()
             await forms.importAnswers()
+            await AgentsStore.shared.refresh()
         }
         Task {
             let device = await engine.deviceID
@@ -209,6 +220,10 @@ final class AccountSync {
             let report = try await engine.sync()
             lastSynced = await engine.lastSynced
             if report.sent > 0 { savedCount += 1 }
+            if report.received > 0 || !hasLookedForPictures {
+                hasLookedForPictures = true
+                Task { [userID, container] in await PictureBringer.bring(for: userID, into: container) }
+            }
             status = .idle
         } catch SyncFailure.offline {
             status = .offline
@@ -273,6 +288,13 @@ extension AccountSync {
     var sharedWithMeRoots: Set<UUID> {
         Set(shares.filter { !$0.isMine }.map(\.rootPage))
     }
+
+    #if DEBUG
+    /// Someone else's page among this account's, without a server, for screenshots.
+    func pretendSharedWithMe(_ page: Page) {
+        shares = [ShareInfo(id: UUID(), rootPage: page.uuid, title: page.title, ownerID: UUID().uuidString, ownerName: "Ana Ruiz", role: .editor, people: 2)]
+    }
+    #endif
 
     /// After a change to sharing: the list again, and a sync (a page just shared goes up whole).
     func sharingChanged() async {

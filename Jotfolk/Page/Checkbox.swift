@@ -22,15 +22,7 @@ struct Checkbox: View {
     var body: some View {
         let fill = min(1, progress * 2.2)
         ZStack {
-            InkBlob(variant: 2)
-                .fill(InkPaint.sage.fill.opacity(0.75))
-                .frame(width: 30, height: 26)
-                .scaleEffect(0.4 + splash * 0.9)
-                .rotationEffect(.degrees(Double(splash) * 25))
-                .blur(radius: 0.6 + splash * 2.5)
-                .opacity(splash < 1 ? Double(1 - splash) : 0)
-                .allowsHitTesting(false)
-            RoundedRectangle(cornerRadius: Theme.Radius.tag)
+            RoundedRectangle(cornerRadius: Theme.Radius.small)
                 .stroke(Theme.ink, lineWidth: 1.5)
                 .scaleEffect(1 + ripple * 0.9)
                 .opacity(0.4 * (1 - ripple))
@@ -52,17 +44,28 @@ struct Checkbox: View {
                 .padding(3.5)
         }
         .frame(width: 18, height: 18)
+        // Behind, not among them: larger than the box, it would stretch it to its own size.
+        .background {
+            InkBlob(variant: 2)
+                .fill(InkPaint.sage.fill.opacity(0.75))
+                .frame(width: 30, height: 26)
+                .scaleEffect(0.4 + splash * 0.9)
+                .rotationEffect(.degrees(Double(splash) * 25))
+                .blur(radius: 0.6 + splash * 2.5)
+                .opacity(splash < 1 ? Double(1 - splash) : 0)
+                .allowsHitTesting(false)
+        }
         .onChange(of: isChecked) { _, checked in
             if reduceMotion {
                 progress = checked ? 1 : 0
             } else if checked {
-                withAnimation(Theme.Motion.draw) { progress = 1 }
+                withAnimation(Theme.Motion.standard) { progress = 1 }
                 ripple = 0
-                withAnimation(Theme.Motion.ripple.delay(0.12)) { ripple = 1 }
+                withAnimation(Theme.Motion.gentle.delay(0.12)) { ripple = 1 }
                 splash = 0
-                withAnimation(.easeOut(duration: 0.8).delay(0.05)) { splash = 1 }
+                withAnimation(Theme.Motion.gentle.delay(0.05)) { splash = 1 }
             } else {
-                withAnimation(Theme.Motion.leave) { progress = 0 }
+                withAnimation(Theme.Motion.quick) { progress = 0 }
             }
         }
         .jfFeedback(trigger: isChecked) { _, checked in checked ? .jfDone : .jfSelect }
@@ -143,7 +146,7 @@ private struct AnimatedStrike: ViewModifier {
                 if reduceMotion || !on {
                     progress = on ? 1 : 0
                 } else {
-                    withAnimation(Theme.Motion.draw.delay(0.08)) { progress = 1 }
+                    withAnimation(Theme.Motion.standard.delay(0.08)) { progress = 1 }
                 }
             }
     }

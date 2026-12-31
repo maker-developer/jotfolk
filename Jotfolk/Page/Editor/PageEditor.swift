@@ -13,6 +13,14 @@ protocol BlockTextInput: AnyObject {
     func toggle(_ mark: TextMarks)
     /// Colours the selection, or the whole block when nothing is selected.
     func color(_ color: OptionColor?, background: Bool)
+    /// How many letters it has.
+    var wordCount: Int { get }
+    /// Its words are there but not seen: an agent is about to write them.
+    func coverWords()
+    /// Shows them up to a part of the whole, from 0 to 1, and says where the last letter seen is
+    /// in the window.
+    func uncover(_ part: Double) -> CGPoint?
+    func showWords()
 }
 
 /// The editing session of one page: which block has the keyboard, and what each keystroke,
@@ -86,6 +94,8 @@ final class PageEditor {
     var showsNotificationsOff = false
     /// Set when a to-do was made an alarm but alarms are turned off for the app.
     var showsAlarmsOff = false
+    /// A block an agent needs in sight.
+    var agentScroll: UUID?
     /// A canvas just inserted, to open full screen where there is no Apple Pencil.
     var canvasToOpen: UUID?
     /// An equation just inserted, to open its editor.
@@ -137,6 +147,8 @@ final class PageEditor {
             DispatchQueue.main.async { input.focus(caret: request.caret) }
         }
     }
+
+    func input(_ id: UUID) -> BlockTextInput? { inputs[id]?.value }
 
     func unregister(_ input: BlockTextInput, for id: UUID) {
         if inputs[id]?.value === input { inputs[id] = nil }
@@ -212,6 +224,10 @@ final class PageEditor {
             runSlash(first)
             return
         }
+        if isList {
+            returnInList(block, before: before, after: after)
+            return
+        }
         var action = BlockEditing.returnAction(for: block.shape, text: before + after)
         // A toggle heading puts what comes next inside it, like a toggle.
         if block.folds, block.type != .toggle, !(before + after).isEmpty, !before.isEmpty {
@@ -247,9 +263,42 @@ final class PageEditor {
         }
     }
 
+    /// In a list, Return goes on to the next thing to do, and an empty one ends the writing.
+    private func returnInList(_ block: Block, before: String, after: String) {
+        guard let repository else { return }
+        guard !(before + after).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            dismissKeyboard()
+            return
+        }
+        var indent = block.type == .todo ? block.indent : 0
+        if before.isEmpty {
+            focus(repository.insertBlock(in: page, after: previousBlock(of: block), type: .todo, indent: indent))
+            return
+        }
+        // After one that holds others, it's one more of them: else it would take them away.
+        if let next = nextBlock(of: block), next.type == .todo, next.indent > indent { indent = next.indent }
+        let total = block.plainText.utf16.count
+        let head = block.rich.slice(0..<min(before.utf16.count, total)), tail = block.rich.slice(max(total - after.utf16.count, 0)..<total)
+        repository.setText(block, before, rich: head)
+        let next = repository.insertBlock(in: page, after: block, type: .todo, text: after, indent: indent)
+        repository.setText(next, after, rich: tail)
+        focus(next, caret: 0)
+    }
+
     /// Backspace with the caret at the very start of a block.
     func backspaceAtStart(of block: Block) {
         guard let repository else { return }
+        if isList {
+            if !block.checklistItem.isBlank {
+                if block.indent > 0 { repository.setIndent(block, block.indent - 1) }
+            } else if let previous = blocks.prefix(while: { $0.uuid != block.uuid }).last(where: { !$0.isChecked && !$0.checklistItem.isBlank }) {
+                // The list takes the empty line away once the keyboard has left it.
+                focus(previous, caret: previous.plainText.utf16.count)
+            } else {
+                dismissKeyboard()
+            }
+            return
+        }
         let previous = previousVisibleBlock(of: block)
         switch BlockEditing.backspaceAction(for: block.shape, previous: previous?.shape) {
         case .convertToParagraph:
@@ -282,9 +331,10 @@ final class PageEditor {
         }
         repository.setText(block, before + lines[0])
         let continues = [.bulleted, .numbered, .todo].contains(block.type)
+        let next: BlockType = isList ? .todo : continues ? block.type : .paragraph
         var last = block
         for line in lines.dropFirst() {
-            last = repository.insertBlock(in: page, after: last, type: continues ? block.type : .paragraph, text: line, indent: block.indent)
+            last = repository.insertBlock(in: page, after: last, type: next, text: line, indent: block.indent)
         }
         let caret = last.plainText.utf16.count
         repository.setText(last, last.plainText + after)
@@ -689,8 +739,8 @@ final class PageEditor {
         }
         let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
         return sameYear
-            ? date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-            : date.formatted(.dateTime.day().month(.abbreviated).year())
+            ? date.formatted(.written.weekday(.abbreviated).day().month(.abbreviated))
+            : date.formatted(.written.day().month(.abbreviated).year())
     }
 
     /// Creates a subpage with `title` and links it.
@@ -819,6 +869,7 @@ final class PageEditor {
     /// Opens the menu when one `/` is typed at a word start, follows the words after it, and
     /// closes it when the `/` goes away or the words find nothing and end in a space.
     private func trackSlash(in block: Block, old: String, new: String) {
+        guard !isList else { return }
         let newUnits = Array(new.utf16)
         if var request = slash, request.blockID == block.uuid {
             guard request.location < newUnits.count, newUnits[request.location] == UInt16(UInt8(ascii: "/")) else {
@@ -853,10 +904,6 @@ final class PageEditor {
         slash = SlashRequest(blockID: id, location: 0)
     }
     #endif
-
-    func cancelSlash() {
-        slash = nil
-    }
 
     /// Takes out the `/` and what was typed after it, then inserts or turns the line into the
     /// command: an empty line becomes it; a line with words keeps them and gets it below.
@@ -897,6 +944,9 @@ final class PageEditor {
         case .spreadsheet:
             insertSpreadsheet()
             if isEmptyLine, block.type == .paragraph { repository.deleteBlock(block) }
+        case .meeting:
+            insertMeeting()
+            if isEmptyLine, block.type == .paragraph { repository.deleteBlock(block) }
         case .photo:
             isPickingPhoto = true
         case .camera:
@@ -913,6 +963,15 @@ final class PageEditor {
         case .recipe:
             isPickingRecipe = true
         }
+    }
+
+    /// A meeting after the focused block (or at the end), with a line under it to write on meanwhile.
+    func insertMeeting() {
+        guard let repository else { return }
+        let anchor = focusedBlock ?? blocks.last
+        let block = repository.insertBlock(in: page, after: anchor, type: .meeting)
+        if nextBlock(of: block) == nil { repository.insertBlock(in: page, after: block) }
+        dismissKeyboard()
     }
 
     // MARK: - PDFs
@@ -1133,6 +1192,10 @@ final class PageEditor {
         ReminderScheduler.shared.refreshSoon()
     }
 
+    func setPriority(_ priority: TaskPriority?, for block: Block) {
+        repository?.setPriority(block, priority)
+    }
+
     /// Sets or clears the time a to-do reminds you; undated to-dos get the next day that
     /// time comes round. The first reminder asks for permission to send notifications.
     func setReminder(_ time: ReminderTime?, for block: Block) {
@@ -1185,6 +1248,9 @@ final class PageEditor {
     /// True while the page is a code file: its one code block is the file, so writing at the
     /// end goes on in the code instead of starting a paragraph under it.
     var isCodeFile = false
+
+    /// True while the page shows as a list: every line in it is something to do, or a section.
+    @ObservationIgnored var isList = false
 
     /// A tap below the last block: keep writing at the end of the page.
     func continueAtEnd() {

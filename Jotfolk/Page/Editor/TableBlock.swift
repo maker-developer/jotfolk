@@ -101,9 +101,9 @@ struct TableBlockView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .clipShape(.rect(cornerRadius: 12, style: .continuous))
+        .clipShape(.rect(cornerRadius: Theme.Radius.control, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                 .strokeBorder(Theme.line, lineWidth: 1)
         }
     }
@@ -182,7 +182,7 @@ struct TableBlockView: View {
     /// A thin bar beside or under the table with a plus, to add a column or a row.
     private func addBar(vertical: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                 .fill(Theme.paper)
                 .overlay {
                     ChatSymbol("plus", size: 12.5, weight: .semibold)

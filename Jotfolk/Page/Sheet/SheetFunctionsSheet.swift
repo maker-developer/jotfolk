@@ -28,9 +28,8 @@ struct SheetFunctionsSheet: View {
                                     }
                                 } label: {
                                     VStack(alignment: .leading, spacing: 3) {
-                                        (Text(verbatim: function.title(spanish: spanish)).fontWeight(.semibold).foregroundStyle(Theme.ink)
-                                            + Text(verbatim: "(\(function.arguments(spanish: spanish)))").foregroundStyle(Theme.accent))
-                                            .font(.system(size: 15))
+                                        Text("\(Text(verbatim: function.title(spanish: spanish)).fontWeight(.semibold).foregroundStyle(Theme.ink))\(Text(verbatim: "(\(function.arguments(spanish: spanish)))").foregroundStyle(Theme.accent))")
+                                            .font(.system(size: Theme.Size.control))
                                         Text(verbatim: function.purpose(spanish: spanish))
                                             .font(.footnote)
                                             .foregroundStyle(Theme.graphite)
@@ -50,15 +49,13 @@ struct SheetFunctionsSheet: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(Theme.page)
-            .overlay { if found.isEmpty { ContentUnavailableView.search(text: search) } }
+            .overlay { if found.isEmpty { InkVignette(scene: .noResults, width: 170, title: Text("Nothing called “\(search)”"), detail: Text("Try saying what you want to work out.")) } }
             .searchable(text: $search, prompt: Text("What do you want to work out?"))
             .navigationTitle("Functions")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-            }
+            .sheetClose()
         }
         #if os(macOS)
         .frame(width: 460, height: 560)

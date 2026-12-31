@@ -21,12 +21,12 @@ struct CellWritingBar: View {
                 Button("Cancel") { model.stopWriting(saving: false) }.foregroundStyle(Theme.graphite)
                 Button("Done") { model.stopWriting() }.fontWeight(.semibold).foregroundStyle(Theme.accent).padding(.leading, Theme.Space.m)
             }
-            .font(.system(size: 14))
+            .font(.system(size: Theme.Size.label))
             .foregroundStyle(Theme.graphite)
             HStack(spacing: Theme.Space.s) {
                 TextField("Empty", text: $model.draft)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 17))
+                    .font(.system(size: Theme.Size.title))
                     .focused($isFocused)
                     .submitLabel(.next)
                     #if os(iOS)
@@ -37,15 +37,14 @@ struct CellWritingBar: View {
                     .onSubmit { next(down: true) }
                     .padding(.horizontal, Theme.Space.m)
                     .frame(height: 44)
-                    .background(Theme.paper, in: .rect(cornerRadius: 13))
+                    .background(Theme.inGlass, in: .rect(cornerRadius: Theme.Radius.inside(Theme.Radius.panel, by: Theme.Space.m)))
                 arrow(.arrowRight, "Next Column") { next(down: false) }
                 arrow(.arrowDown, "Next Row") { next(down: true) }
             }
         }
         .buttonStyle(.pressable)
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.m)
-        .background(Theme.page)
+        .padding(Theme.Space.m)
+        .footPanel()
         .onAppear { isFocused = true }
         .onChange(of: model.spot) { if model.spot != nil { isFocused = true } }
     }
@@ -57,7 +56,7 @@ struct CellWritingBar: View {
 
     private func arrow(_ glyph: Glyph, _ name: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            GlyphIcon(glyph, size: 18, weight: GlyphStroke.control).foregroundStyle(Theme.onAccent).frame(width: 42, height: 44).background(Theme.accent, in: .rect(cornerRadius: 13))
+            GlyphIcon(glyph, size: 18, weight: GlyphStroke.control).foregroundStyle(Theme.onAccent).frame(width: 42, height: 44).background(Theme.accent, in: .rect(cornerRadius: Theme.Radius.inside(Theme.Radius.panel, by: Theme.Space.m)))
         }
         .accessibilityLabel(Text(name))
     }
@@ -97,37 +96,36 @@ struct CaptureBar: View {
                 Spacer(minLength: 0)
                 Button("Done") { close() }.fontWeight(.semibold).foregroundStyle(Theme.accent)
             }
-            .font(.system(size: 13))
+            .font(.system(size: Theme.Size.label))
             .foregroundStyle(Theme.graphite)
             .frame(height: 30)
             HStack(spacing: Theme.Space.s) {
                 TextField("New row", text: $line)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 17))
+                    .font(.system(size: Theme.Size.title))
                     .focused($isFocused)
                     .submitLabel(.next)
                     .onSubmit { add(); isFocused = true }
                     .padding(.horizontal, Theme.Space.m)
                     .frame(height: 46)
-                    .background(Theme.paper, in: .rect(cornerRadius: 14))
+                    .background(Theme.inGlass, in: .rect(cornerRadius: Theme.Radius.inside(Theme.Radius.panel, by: Theme.Space.m)))
                 if line.isEmpty {
                     // A list copied elsewhere becomes a row per line.
                     PasteButton(payloadType: String.self) { texts in paste(texts.joined(separator: "\n")) }
                         .labelStyle(.iconOnly)
-                        .buttonBorderShape(.roundedRectangle(radius: 14))
+                        .buttonBorderShape(.roundedRectangle(radius: Theme.Radius.inside(Theme.Radius.panel, by: Theme.Space.m)))
                         .tint(Theme.graphite)
                 } else {
                     Button(action: add) {
-                        GlyphIcon(.arrowUp, size: 19, weight: 2.2).foregroundStyle(Theme.onAccent).frame(width: 46, height: 46).background(Theme.accent, in: .rect(cornerRadius: 14))
+                        GlyphIcon(.arrowUp, size: 19, weight: 2.2).foregroundStyle(Theme.onAccent).frame(width: 46, height: 46).background(Theme.accent, in: .rect(cornerRadius: Theme.Radius.inside(Theme.Radius.panel, by: Theme.Space.m)))
                     }
                     .accessibilityLabel(Text("Add"))
                 }
             }
         }
         .buttonStyle(.pressable)
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.m)
-        .background(Theme.page)
+        .padding(Theme.Space.m)
+        .footPanel()
         .animation(Theme.Motion.quick, value: row.found)
         .jfFeedback(.jfSelect, trigger: added)
         .onAppear { isFocused = true }
@@ -167,7 +165,7 @@ struct CaptureBar: View {
                 Text(verbatim: text).lineLimit(1)
                 if action != nil { GlyphIcon(.close, size: 10, weight: 2.2).opacity(0.6) }
             }
-            .font(.system(size: 13, weight: .medium))
+            .font(.system(size: Theme.Size.label, weight: .medium))
             .foregroundStyle(option?.color.text ?? Theme.accent)
             .padding(.horizontal, 10)
             .frame(height: 28)
@@ -223,14 +221,14 @@ struct PickedBar: View {
         let picked = model.pickedRows
         VStack(spacing: Theme.Space.m) {
             HStack {
-                Text("\(picked.count) selected").font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.ink).contentTransition(.numericText())
+                Text("\(picked.count) selected").font(.system(size: Theme.Size.control, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.ink).contentTransition(.numericText())
                 Spacer()
                 let all = Set(rows.map(\.uuid))
                 Button(model.picked == all ? "Select None" : "Select All") { withAnimation(Theme.Motion.quick) { model.picked = model.picked == all ? [] : all } }
                     .foregroundStyle(Theme.ink2)
                 Button("Done") { model.stopPicking() }.fontWeight(.semibold).foregroundStyle(Theme.accent).padding(.leading, Theme.Space.m)
             }
-            .font(.system(size: 15))
+            .font(.system(size: Theme.Size.control))
             HStack(spacing: Theme.Space.s) {
                 Menu {
                     ForEach(model.database.orderedProperties.filter { PageRepository.convertibleKinds.contains($0.type) }) { property in
@@ -253,9 +251,8 @@ struct PickedBar: View {
             .opacity(picked.isEmpty ? 0.45 : 1)
         }
         .buttonStyle(.pressable)
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.m)
-        .background(Theme.page)
+        .padding(Theme.Space.m)
+        .footPanel()
         .alert(Text(verbatim: typing?.name ?? ""), isPresented: Binding(get: { typing != nil }, set: { if !$0 { typing = nil } })) {
             TextField("Value", text: $words)
             Button("Cancel", role: .cancel) {}
@@ -279,11 +276,11 @@ struct PickedBar: View {
     private func face(_ glyph: Glyph, _ name: LocalizedStringKey, _ color: Color) -> some View {
         HStack(spacing: 6) {
             GlyphIcon(glyph, size: 17, weight: GlyphStroke.control)
-            Text(name).font(.system(size: 14, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+            Text(name).font(.system(size: Theme.Size.label, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
         }
         .foregroundStyle(color)
         .frame(maxWidth: .infinity, minHeight: 44)
-        .background(Theme.paper, in: .rect(cornerRadius: 13))
+        .background(Theme.inGlass, in: .rect(cornerRadius: Theme.Radius.inside(Theme.Radius.panel, by: Theme.Space.m)))
         .contentShape(.rect)
     }
 }

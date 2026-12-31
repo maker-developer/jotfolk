@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import JotfolkCore
 import JotfolkData
 import JotfolkDesign
@@ -151,6 +152,7 @@ struct RelationPicker: View {
             let rows = (target?.liveRows ?? []).filter { $0.uuid != row.uuid || target !== row.rowOf }
             let shown = query.isEmpty ? rows : rows.filter { $0.title.localizedStandardContains(query) }
             List {
+                Group {
                 if !chosen.isEmpty, query.isEmpty {
                     Section("Linked") {
                         ForEach(chosen.compactMap { id in rows.first { $0.uuid == id } }) { other in
@@ -175,7 +177,10 @@ struct RelationPicker: View {
                 } header: {
                     if let host = target?.hostPage { Text(host.displayTitle) }
                 }
+                }
+                .listRowBackground(Theme.paper)
             }
+            .jfGroupedBackground()
             .searchable(text: $query, prompt: Text("Search or Add"))
             .navigationTitle(property.name)
             #if os(iOS)
@@ -225,10 +230,6 @@ struct PropertySettingsSheet: View {
     let property: PropertyDefinition
     /// The row a formula is tried on (the first one otherwise).
     var row: Page?
-    @Environment(\.modelContext) private var modelContext
-    @Environment(\.dismiss) private var dismiss
-
-    private var repository: PageRepository { PageRepository(context: modelContext) }
 
     var body: some View {
         NavigationStack {

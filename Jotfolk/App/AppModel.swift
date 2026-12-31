@@ -4,11 +4,12 @@ import JotfolkData
 
 /// What the sidebar has selected; drives the detail column on iPad and Mac.
 enum SidebarItem: Hashable {
-    case home
     case calendar
     /// Every folder and page, to look through and put in order.
     case library
     case folder(UUID)
+    /// A folder that fills itself.
+    case smart(UUID)
     case trash
     case page(UUID)
 }
@@ -16,10 +17,11 @@ enum SidebarItem: Hashable {
 /// The iPhone tabs. `create` is the + at the bar's end: it makes a page and is never the
 /// open tab.
 enum AppTab: Hashable {
-    case home
     case projects
     case calendar
+    /// The agents, on the thread of whoever answers.
     case jot
+    case account
     case create
 }
 
@@ -27,9 +29,16 @@ enum AppTab: Hashable {
 enum Route: Hashable {
     case page(UUID)
     case folder(UUID)
+    case smart(UUID)
     case trash
-    /// The open conversation with Jot, full screen (iPhone).
-    case jotChat
+
+    /// The page or folder it shows.
+    var page: UUID? {
+        switch self {
+        case .page(let id), .folder(let id): id
+        default: nil
+        }
+    }
 }
 
 /// App-wide UI state shared by the sidebar, the tabs, the detail column and the menu commands.
@@ -41,7 +50,7 @@ final class AppModel {
     /// Set by the root view: `true` when the tab layout is showing.
     var usesTabs = false
 
-    var selection: SidebarItem? = .home {
+    var selection: SidebarItem? = .library {
         didSet {
             // Every place the sidebar leaves joins the way back (⌘[), as in a browser.
             guard selection != oldValue, !isTravelling, let oldValue else { return }
@@ -63,8 +72,14 @@ final class AppModel {
     var newPageRequest = 0
     /// A page to open as soon as the layout is ready (set when a reminder is tapped).
     var pendingPageID: UUID?
-    /// A page whose comments should open as soon as it shows (from the bell).
-    var pendingCommentsPageID: UUID?
+    /// Words being looked for in the iPhone's own search, to go on looking for them here.
+    var wordsToFind: String?
+    /// A to-do to go to in its page (from a reminder).
+    var pendingBlock: PendingBlock?
+    struct PendingBlock: Equatable {
+        let page: UUID
+        let block: UUID
+    }
 
     /// Whether Jot, the assistant, shows as the side panel (iPad and Mac). On iPhone Jot has
     /// its own tab.
@@ -76,17 +91,67 @@ final class AppModel {
 
     init(assistant: AssistantModel) {
         self.assistant = assistant
+        stage.app = self
+        // From the start: Jot can be asked from any screen, before its own is ever opened.
+        assistant.stage = stage
     }
 
-    var tab: AppTab = .home
-    var homePath: [Route] = []
+    /// The menu floating over this window, by what was held.
+    let floating = FloatingMenu()
+    /// What's being carried over this window, and what was just done in Projects.
+    let carry = Carry()
+    /// Pages let go over a thread, for its field to take.
+    var handedPages: [UUID] = []
+    #if os(iOS)
+    /// The same, from another app: photos, files, links and words.
+    var handedGuests: [Guest] = []
+    #endif
+    let undo = UndoOffer()
+    /// Where agents are seen working over this window.
+    let stage = AgentStage()
+    /// The calendar: the day looked at and how, and the tasks carried over it.
+    let calendar = CalendarDesk()
+    let dayCarry = DayCarry()
+    @ObservationIgnored let library = LibraryReader()
+
+    var tab: AppTab = .projects {
+        didSet { if tab == .jot, oldValue != .jot { cameFrom = oldValue } }
+    }
+    /// The tab they were on before going to the thread, which is what they mean by "here".
+    private(set) var cameFrom: AppTab = .projects
+    func path(of tab: AppTab) -> [Route] {
+        switch tab {
+        case .projects: projectsPath
+        case .calendar: calendarPath
+        default: []
+        }
+    }
     var calendarPath: [Route] = []
     var projectsPath: [Route] = []
     var jotPath: [Route] = []
-    /// The assistant's drawer of conversations, behind the chat.
+    /// The drawer of agents, behind the thread.
     var isAssistantDrawerOpen = false
-    /// The agent whose chat fills the Assistant tab instead of Jot's, when one is open there.
+    /// The agent whose thread is open instead of Jot's.
     var openAgentID: UUID?
+    /// Something said that they want to go back to: its thread takes them there.
+    var threadSpot: ThreadSpot?
+    /// Which side the next thread comes from, when it's the one beside: 1 from the right, -1 from the left.
+    var threadSide: CGFloat = 0
+
+    /// Opens an agent's thread: Jot's tab on the phone, the side panel elsewhere.
+    func openAgent(_ id: UUID) {
+        openJot()
+        openAgentID = id
+    }
+    /// Back in the app with a thread on screen: what it says has been seen.
+    func sawThread() {
+        guard usesTabs ? tab == .jot : isAssistantPresented else { return }
+        if let openAgentID {
+            AgentNotices.clear(openAgentID)
+        } else {
+            BackgroundAnswer.clearNotice()
+        }
+    }
     /// Raised to put the cursor in the assistant's field (a new conversation from the drawer).
     var composerFocusRequest = 0
     /// Words to leave in the assistant's field, ready to send.
@@ -95,15 +160,17 @@ final class AppModel {
     var isCreating = false
     /// The form of a to-do, a reminder or a project, once picked there.
     var createStep: CreateSheet.Step?
-    /// The Home card the last page was opened from, so it can grow out of it (iPhone).
-    var zoomSource: PageZoomSource?
+    /// The card each page on the way was opened from, so it can grow out of it and shrink back
+    /// (iPhone).
+    var zoomSources: [UUID: String] = [:]
     /// A code project whose history should open once its page shows.
     var projectHistoryRequest: UUID?
     /// A code project whose web preview should open once its page shows.
     var webPreviewRequest: UUID?
 
     /// Shows a page: pushes it on iPhone, selects it in the sidebar elsewhere.
-    func open(_ page: Page) {
+    func open(_ page: Page, from source: String? = nil) {
+        zoomSources[page.uuid] = source
         for ancestor in page.ancestors {
             expandedPages.insert(ancestor.uuid)
         }
@@ -111,8 +178,26 @@ final class AppModel {
     }
 
     /// Opens a folder on what it holds.
-    func openFolder(_ folder: Page) {
+    func openFolder(_ folder: Page, from source: String? = nil) {
+        zoomSources[folder.uuid] = source
         show(.folder(folder.uuid))
+    }
+
+    /// Goes up from a folder to the one it's in: back, when that's where one came from.
+    func leaveFolder(to parent: Page?) {
+        guard usesTabs else {
+            if let parent { parent.isFolder ? openFolder(parent) : open(parent) } else { selection = .library }
+            return
+        }
+        let before = currentPath.dropLast().last
+        if let parent {
+            if before == .folder(parent.uuid) || before == .page(parent.uuid) { currentPath.removeLast() } else { parent.isFolder ? openFolder(parent) : open(parent) }
+        } else if tab == .projects {
+            projectsPath = []
+        } else {
+            projectsPath = []
+            tab = .projects
+        }
     }
 
     /// Opens a code project with its history of restore points over it.
@@ -121,8 +206,10 @@ final class AppModel {
         open(root)
     }
 
-    /// Opens Jot on its current conversation: the Jot tab on iPhone, the side panel elsewhere.
+    /// Opens the thread of whoever answers, Jot's unless it's been deleted: its tab on iPhone, the
+    /// side panel elsewhere.
     func openJot() {
+        openAgentID = Crew.shared.frontAgent?.id
         if usesTabs {
             isAssistantPresented = false
             tab = .jot
@@ -136,27 +223,42 @@ final class AppModel {
 
     /// ⌘J and the sidebar's Jot row: the side panel opens or closes; on iPhone, the Jot tab.
     func toggleJot() {
-        if usesTabs {
+        if usesTabs || openAgentID != Crew.shared.frontAgent?.id {
             openJot()
         } else {
             isAssistantPresented.toggle()
         }
     }
 
-    /// Goes to Home, Today, the trash or a page: a tab on iPhone, the sidebar elsewhere.
+    /// Goes to Projects, the calendar, the trash or a page: a tab on iPhone, the sidebar elsewhere.
     func go(to item: SidebarItem) {
         if usesTabs {
             switch item {
-            case .home: tab = .home
             case .calendar: tab = .calendar
             case .library: tab = .projects
             case .folder(let id): show(.folder(id))
+            case .smart(let id): show(.smart(id))
             case .trash: show(.trash)
             case .page(let id): show(.page(id))
             }
         } else {
             selection = item
         }
+    }
+
+    /// The page in front of the person, if it's a page.
+    var pageInSight: UUID? {
+        if usesTabs {
+            if case .page(let id) = currentPath.last { return id }
+        } else if case .page(let id) = selection { return id }
+        return nil
+    }
+
+    /// Pages hide the tab bar; everything else shows it.
+    var hasTabBar: Bool {
+        guard usesTabs else { return false }
+        if case .page = currentPath.last { return false }
+        return true
     }
 
     var canGoBack: Bool { usesTabs ? !currentPath.isEmpty : !backStack.isEmpty }
@@ -188,6 +290,8 @@ final class AppModel {
 
     func show(_ route: Route) {
         if usesTabs {
+            // Account holds no pages: they open where they live.
+            if tab == .account { tab = .projects }
             var path = currentPath
             if path.last != route { path.append(route) }
             currentPath = path
@@ -195,21 +299,21 @@ final class AppModel {
             switch route {
             case .page(let id): selection = .page(id)
             case .folder(let id): selection = .folder(id)
+            case .smart(let id): selection = .smart(id)
             case .trash: selection = .trash
-            case .jotChat: isAssistantPresented = true
             }
         }
     }
 
-    /// Leaves a page that is going away (trashed): pops it on iPhone, returns home elsewhere.
     /// Whether a page is still on screen, or in a navigation stack to go back to.
     func isShowing(pageID id: UUID) -> Bool {
         if usesTabs {
-            return [homePath, calendarPath, projectsPath, jotPath].contains { $0.contains(.page(id)) }
+            return [calendarPath, projectsPath, jotPath].contains { $0.contains(.page(id)) }
         }
         return selection == .page(id)
     }
 
+    /// Leaves a page that is going away (trashed): pops it on iPhone, returns to Projects elsewhere.
     func leave(pageIDs ids: Set<UUID>) {
         let isGone: (Route) -> Bool = { route in
             switch route {
@@ -217,14 +321,13 @@ final class AppModel {
             default: false
             }
         }
-        if let index = homePath.firstIndex(where: isGone) { homePath.removeSubrange(index...) }
         if let index = calendarPath.firstIndex(where: isGone) { calendarPath.removeSubrange(index...) }
         if let index = projectsPath.firstIndex(where: isGone) { projectsPath.removeSubrange(index...) }
         if let index = jotPath.firstIndex(where: isGone) { jotPath.removeSubrange(index...) }
         backStack.removeAll(where: isGoneItem(ids))
         forwardStack.removeAll(where: isGoneItem(ids))
         if let selected = selectedPageID, ids.contains(selected) {
-            selection = .home
+            selection = .library
         }
         if case .folder(let id) = selection, ids.contains(id) { selection = .library }
     }
@@ -241,8 +344,10 @@ final class AppModel {
     /// The page in front of the person, which Jot treats as "this page".
     var visiblePageID: UUID? {
         if usesTabs {
-            if case .page(let id) = currentPath.last { return id }
-            return nil
+            switch currentPath.last {
+            case .page(let id), .folder(let id): return id
+            default: return nil
+            }
         }
         return selectedPageID
     }
@@ -254,20 +359,18 @@ final class AppModel {
     private var currentPath: [Route] {
         get {
             switch tab {
-            case .home: homePath
             case .calendar: calendarPath
             case .projects: projectsPath
             case .jot: jotPath
-            case .create: []
+            case .account, .create: []
             }
         }
         set {
             switch tab {
-            case .home: homePath = newValue
             case .calendar: calendarPath = newValue
             case .projects: projectsPath = newValue
             case .jot: jotPath = newValue
-            case .create: break
+            case .account, .create: break
             }
         }
     }

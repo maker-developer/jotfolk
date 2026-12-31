@@ -48,7 +48,7 @@ public struct TemplateBlock: Codable, Hashable, Sendable {
     /// Whether a block of this type can go in a template.
     public static func keeps(_ type: BlockType) -> Bool {
         switch type {
-        case .canvas, .image, .pdf, .pageLink, .databaseEmbed, .bookmark, .file, .audio: false
+        case .canvas, .image, .pdf, .pageLink, .databaseEmbed, .bookmark, .file, .audio, .meeting: false
         default: true
         }
     }

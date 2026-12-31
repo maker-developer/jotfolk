@@ -29,9 +29,6 @@ enum KeychainStore {
 
     nonisolated static func openAIKey() -> String? { value(account: "key", service: openAIService) }
 
-    @discardableResult
-    static func setOpenAIKey(_ key: String?) -> Bool { setValue(key ?? "", account: "key", service: openAIService) }
-
     /// Removes the API keys and account ID that older versions let people save for Jot.
     /// Jot now talks only to Jotfolk's server, which keeps its own key.
     static func removeOldAssistantKeys() {

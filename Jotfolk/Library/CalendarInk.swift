@@ -1,16 +1,6 @@
 import SwiftUI
 import JotfolkDesign
 
-/// Today with nothing due: a desk calendar with its day ticked off, a sun coming up and a
-/// sprig by the ground, in the same ink and watercolor as the other quiet pictures (`InkScene`).
-struct CalendarInk: View {
-    var width: CGFloat = 240
-
-    var body: some View {
-        InkSceneView(scene: .day, width: width)
-    }
-}
-
 extension InkScene {
     static let day: InkScene = {
         // The calendar, five degrees to the left about its middle.

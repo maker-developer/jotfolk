@@ -51,7 +51,8 @@ struct PageTree: View {
         guard let from = source.first else { return }
         let moved = nodes[from]
         let parent = moved.page.parent?.uuid
-        let siblings = nodes.indices.filter { nodes[$0].depth == moved.depth && nodes[$0].page.parent?.uuid == parent }
+        // What others shared stays where its owner put it.
+        let siblings = nodes.indices.filter { nodes[$0].depth == moved.depth && nodes[$0].page.parent?.uuid == parent && !PageRights.isSharedRoot(nodes[$0].page) }
         guard let fromIndex = siblings.firstIndex(of: from) else { return }
         let toIndex = siblings.filter { $0 < destination }.count
         withAnimation {
@@ -105,7 +106,7 @@ private struct PageTreeRow: View {
             }
         }
         .padding(.leading, CGFloat(node.depth) * Theme.Space.l)
-        .tag(SidebarItem.page(node.page.uuid))
+        .tag(node.page.isFolder ? SidebarItem.folder(node.page.uuid) : .page(node.page.uuid))
         .contextMenu { PageMenuItems(page: node.page, actions: actions) }
         .swipeActions(edge: .trailing) {
             // The top of a page others shared is left from Share, not trashed; and pages

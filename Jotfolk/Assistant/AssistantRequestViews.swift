@@ -1,5 +1,6 @@
 import SwiftUI
 import JotfolkCore
+import JotfolkData
 import JotfolkDesign
 
 // MARK: - Where the person types
@@ -23,7 +24,13 @@ struct RequestPanel: View {
                 case .form: FormPanel(question: question, onReply: onReply)
                 }
             case .permission(let permission):
-                PermissionPanel(permission: permission, onReply: onReply)
+                switch permission.action {
+                #if os(iOS)
+                case .webLogin where !JotBrowser.shared.signsOnPage: WebLoginPanel(permission: permission, onReply: onReply)
+                case .webCode where !JotBrowser.shared.signsOnPage: WebCodePanel(permission: permission, onReply: onReply)
+                #endif
+                default: PermissionPanel(permission: permission, onReply: onReply)
+                }
             case .quiz(let quiz):
                 QuizPanel(quiz: quiz, answers: quizAnswers, onAnswer: onQuizAnswer, onReply: onReply)
             case .review(let review):
@@ -51,13 +58,12 @@ struct RequestCard<Content: View, Actions: View>: View {
     @ViewBuilder var actions: Actions
 
     static var inset: CGFloat { 24 }
-    static var radius: CGFloat { 34 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 title
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: Theme.Size.title, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle {
@@ -147,8 +153,8 @@ extension View {
     /// words read over anything, with a soft shadow.
     func requestSurface() -> some View {
         self
-            .glassEffect(.regular.tint(Theme.card.opacity(0.55)), in: .rect(cornerRadius: 34, style: .continuous))
-            .shadow(color: .black.opacity(0.06), radius: 22, x: 0, y: 8)
+            .glassEffect(.regular.tint(Theme.card.opacity(0.55)), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+            .jfShadow(.resting)
     }
 }
 
@@ -165,7 +171,7 @@ struct CardTextButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 17))
+                .font(.system(size: Theme.Size.title))
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 12)
                 .frame(height: 44)
@@ -201,7 +207,7 @@ struct CardSendButton: View {
     var body: some View {
         Button(action: action) {
             Text(verbatim: title)
-                .font(.system(size: 17, weight: .medium))
+                .font(.system(size: Theme.Size.title, weight: .medium))
                 .foregroundStyle(isEnabled ? Theme.ink : Theme.graphite)
                 .padding(.horizontal, 18)
                 .frame(height: 44)
@@ -252,7 +258,7 @@ private struct ChoicePanel: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 Text(JotTextInline.parse(question.prompt))
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: Theme.Size.title, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -287,7 +293,7 @@ CardCloseButton { onReply(.answer(.dismissed)) }
                     .frame(width: NumberedOption.circle)
                 TextField("Add something else", text: $other, axis: .vertical)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 18))
+                    .font(.system(size: Theme.Size.title))
                     .lineLimit(1...4)
                     .focused($isWriting)
                     .submitLabel(.send)
@@ -304,7 +310,6 @@ CardSendButton(isEnabled: canSend, action: send)
     }
 
     private static let inset: CGFloat = 24
-    private static let radius: CGFloat = 34
 
     private var canSend: Bool { hasOther || (question.allowsMultiple && !picked.isEmpty) }
 
@@ -368,14 +373,14 @@ private struct NumberedOption: View {
                             .transition(.symbolEffect(.drawOn))
                     } else {
                         Text(verbatim: "\(number)")
-                            .font(.system(size: 18, weight: .regular).monospacedDigit())
+                            .font(.system(size: Theme.Size.title, weight: .regular).monospacedDigit())
                             .foregroundStyle(Theme.ink)
                     }
                 }
                 .frame(width: Self.circle, height: Self.circle)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(size: 19))
+                        .font(.system(size: Theme.Size.title))
                         .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -396,8 +401,8 @@ private struct NumberedOption: View {
             .padding(.horizontal, Theme.Space.s)
             .padding(.vertical, 11)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isOn ? Theme.accentWash.opacity(0.6) : .clear, in: .rect(cornerRadius: 20, style: .continuous))
-            .contentShape(.rect(cornerRadius: 20))
+            .background(isOn ? Theme.accentWash.opacity(0.6) : .clear, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+            .contentShape(.rect(cornerRadius: Theme.Radius.panel))
         }
         .buttonStyle(.pressable)
         .opacity(status == .faded ? 0.5 : 1)
@@ -544,9 +549,9 @@ private struct FieldRow: View {
             .lineLimit(lines)
             .padding(.horizontal, Theme.Space.m)
             .padding(.vertical, Theme.Space.s + 4)
-            .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
+            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
                     .strokeBorder(hasProblem ? Theme.overdue : .clear, lineWidth: 1.5)
             }
     }
@@ -556,69 +561,41 @@ private struct FieldRow: View {
 private struct PermissionPanel: View {
     let permission: AssistantPermissionRequest
     let onReply: (AssistantModel.RequestReply) -> Void
-    /// "Always Allow", as a switch: Allow then lets this kind of change through for the rest of
-    /// the conversation. It starts off, so a plain Allow lets only this one through.
-    @State private var dontAskAgain = false
 
     var body: some View {
         RequestCard(
             title: Text(verbatim: permission.title),
             subtitle: permission.details.isEmpty ? nil : Text(verbatim: permission.details.joined(separator: "\n")),
-            hasContent: permission.canAlwaysAllow
+            hasContent: false
         ) {
-            Toggle(isOn: $dontAskAgain) {
-                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                    Text("Don't ask again")
-                        .font(.jfBody)
-                        .foregroundStyle(Theme.ink)
-                    Text("For this kind of change, in this conversation.")
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
-                }
-            }
-            .toggleStyle(.switch)
-            .tint(Theme.accent)
-            .jfFeedback(.jfSelect, trigger: dontAskAgain)
+            EmptyView()
         } actions: {
-            RequestButton("Don't Allow", kind: .quiet) { onReply(.decline) }
-                .keyboardShortcut(.cancelAction)
-            // Moving pages to the Trash is the one change that removes something: its answer
-            // says so, in the carmine.
-            RequestButton(permission.action == .trashPage ? "Trash Page" : "Allow",
-                          kind: permission.action == .trashPage ? .destructive : .primary) {
-                onReply(.allow(always: permission.canAlwaysAllow && dontAskAgain))
-            }
-            .keyboardShortcut(.defaultAction)
-        }
-    }
-}
-
-/// The permission in words: what, on what, and where. Shared by the panel and the record in
-/// the conversation.
-struct PermissionSummary: View {
-    let permission: AssistantPermissionRequest
-    var isCompact = false
-
-    var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.m) {
-            GlyphIcon(permission.glyph, size: Theme.Icon.m)
-                .foregroundStyle(Theme.graphite)
-                .padding(.top, 1)
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(permission.title)
-                    .font(.jfSecondary.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                if !isCompact {
-                    ForEach(permission.details, id: \.self) { line in
-                        Text(line)
-                            .font(.jfSecondary)
-                            .foregroundStyle(Theme.graphite)
+            VStack(spacing: Theme.Space.xs) {
+                HStack(spacing: Theme.Space.m) {
+                    RequestButton(permission.action == .webHandOver ? "Leave It" : "Don't Allow", kind: .quiet) { onReply(.decline) }
+                        .keyboardShortcut(.cancelAction)
+                    // What takes something away says so in its answer, in the carmine.
+                    RequestButton(permission.answer, kind: permission.takesAway ? .destructive : .primary) {
+                        onReply(.allow(always: permission.canCoverAll && permission.isWide == true))
                     }
+                    .keyboardShortcut(.defaultAction)
+                }
+                // This kind of change goes through from now on, for the rest of the conversation.
+                if permission.canAlwaysAllow || (permission.canCoverAll && permission.list == nil) {
+                    // For what's done many times over: all of them with one yes, or only this one.
+                    let isAll = permission.canCoverAll && permission.isWide != true
+                    Button { onReply(.allow(always: permission.canAlwaysAllow || isAll)) } label: {
+                        Text(permission.canAlwaysAllow ? "Always Allow" : isAll ? "Yes to All, This Time" : "Only This One")
+                            .font(.jfSecondary.weight(.medium))
+                            .foregroundStyle(Theme.graphite)
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .padding(.bottom, -Theme.Space.m)
                 }
             }
-            Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -716,17 +693,6 @@ private struct NumberShortcut: ViewModifier {
     }
 }
 
-private struct SkipButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button("Skip", action: action)
-            .font(.jfLabel)
-            .foregroundStyle(Theme.graphite)
-            .buttonStyle(.pressable)
-    }
-}
-
 private struct AddValueButton: View {
     let title: LocalizedStringKey
     let action: () -> Void
@@ -790,11 +756,13 @@ struct RequestRecord: View {
                     onPractice: onPractice,
                     onOpen: onOpen
                 )
-            } else {
-                QuizHeader(quiz: quiz, isPractice: isPractice, status: outcome == .waiting ? String(localized: "In progress, answer below") : nil)
+            } else if outcome != .waiting {
+                QuizHeader(quiz: quiz, isPractice: isPractice, status: nil)
                     .padding(Theme.Space.m)
                     .jfCard(radius: Theme.Radius.control)
             }
+        // Asked where it's answered, just below: here it stays once it's part of what was said.
+        case .question where outcome == .waiting, .permission where outcome == .waiting, .review where outcome == .waiting: EmptyView()
         case .question(let question):
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(JotTextInline.parse(question.prompt))
@@ -808,15 +776,15 @@ struct RequestRecord: View {
                 }
             }
         case .permission(let permission):
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                PermissionSummary(permission: permission, isCompact: outcome != .waiting)
-                Text(permissionStatus)
-                    .font(.jfLabel)
-                    .foregroundStyle(outcome == .allowed ? Theme.ink2 : Theme.graphite)
-                    .padding(.leading, 18 + Theme.Space.m)
+            // Settled, it's one line of what was said.
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                ChatSymbol(outcome == .allowed ? "checkmark" : "xmark", size: 13, weight: .medium)
+                (Text(permission.action == .webHandOver && outcome == .allowed ? "Done" : permissionStatus) + Text(verbatim: " · ") + Text(verbatim: permission.title))
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(Theme.Space.m)
-            .jfCard(radius: Theme.Radius.control)
+            .font(.jfSecondary)
+            .foregroundStyle(Theme.graphite)
+            .accessibilityElement(children: .combine)
         case .review(let review):
             ReviewRecord(review: review, outcome: outcome, accepted: reviewAccepted)
         }
@@ -824,7 +792,6 @@ struct RequestRecord: View {
 
     private var questionStatus: LocalizedStringKey? {
         switch outcome {
-        case .waiting: "Answer below, or write your own."
         case .skipped: "Skipped"
         default: nil
         }
@@ -833,8 +800,7 @@ struct RequestRecord: View {
     private var permissionStatus: LocalizedStringKey {
         switch outcome {
         case .allowed: "Allowed"
-        case .declined: "Not allowed"
-        default: "Waiting for your OK"
+        default: "Not allowed"
         }
     }
 }
@@ -884,7 +850,7 @@ private struct QuizPanel: View {
                     VStack(alignment: .leading, spacing: Theme.Space.m) {
                         if question.kind != .flashcard {
                             Text(JotTextInline.parse("\(question.id). \(question.prompt)"))
-                                .font(.system(size: 19, weight: .semibold))
+                                .font(.system(size: Theme.Size.title, weight: .semibold))
                                 .foregroundStyle(Theme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -924,7 +890,7 @@ private struct QuizPanel: View {
         HStack(spacing: Theme.Space.s) {
             stepButton("chevron.left", label: "Previous Question", isEnabled: index > 0) { go(to: index - 1) }
             Text(verbatim: "\(index + 1)/\(quiz.questions.count)")
-                .font(.system(size: 18, weight: .semibold).monospacedDigit())
+                .font(.system(size: Theme.Size.title, weight: .semibold).monospacedDigit())
                 .foregroundStyle(Theme.ink)
                 .contentTransition(.numericText())
                 .frame(minWidth: 44)
@@ -960,7 +926,7 @@ private struct QuizPanel: View {
                 .frame(width: NumberedOption.circle)
             TextField(question?.kind == .shortAnswer ? "Your answer" : "Add something else", text: $typed, axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(.system(size: 18))
+                .font(.system(size: Theme.Size.title))
                 .lineLimit(1...4)
                 .focused($isTyping)
                 .disabled(answer != nil || isTurned)
@@ -1161,101 +1127,6 @@ private struct QuizTrack: View {
     }
 }
 
-/// One option of a quiz question, in Liquid Glass with its letter. Once answered, the right one
-/// is marked, the one picked by mistake says so, and the rest fade. ⌘1 to ⌘9 pick it.
-private struct QuizOptionRow: View {
-    enum Status { case open, right, wrong, faded }
-
-    let title: String
-    var letter: String?
-    let state: Status
-    var isCentered = false
-    var shortcut: Int?
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Theme.Space.m) {
-                if isCentered { Spacer(minLength: 0) }
-                if let letter {
-                    Text(verbatim: letter)
-                        .font(.jfLabel.weight(.semibold))
-                        .foregroundStyle(letterColor)
-                        .frame(width: 22, height: 22)
-                        .background(letterFill, in: .circle)
-                }
-                Text(title)
-                    .font(.jfBody)
-                    .foregroundStyle(state == .faded ? Theme.graphite : Theme.ink)
-                    .multilineTextAlignment(isCentered ? .center : .leading)
-                Spacer(minLength: 0)
-                switch state {
-                case .right:
-                    ChatSymbol("checkmark", size: Theme.Icon.s, weight: .semibold)
-                        .foregroundStyle(Theme.accent)
-                        .transition(AnyTransition.scale.combined(with: .opacity).jfMotion())
-                case .wrong:
-                    Text("Your answer")
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.overdue)
-                        .transition(.opacity)
-                default:
-                    EmptyView()
-                }
-            }
-            .padding(.horizontal, Theme.Space.m)
-            .padding(.vertical, Theme.Space.m)
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-            .contentShape(.rect)
-            .background(fill, in: .rect(cornerRadius: 16, style: .continuous))
-            .overlay {
-                if state == .right || state == .wrong {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(state == .right ? Theme.accent : Theme.overdue.opacity(0.7), lineWidth: 1.5)
-                }
-            }
-            .opacity(state == .faded ? 0.55 : 1)
-        }
-        .buttonStyle(.pressable)
-        .modifier(NumberShortcut(index: state == .open ? shortcut : nil))
-        .accessibilityValue(accessibilityValue)
-        .animation(Theme.Motion.quick, value: state)
-    }
-
-    /// Paper while open; the accent's wash when right, a breath of red when it was the wrong pick.
-    private var fill: Color {
-        switch state {
-        case .open, .faded: Theme.paper
-        case .right: Theme.accentWash
-        case .wrong: Theme.overdue.opacity(0.08)
-        }
-    }
-
-    private var letterColor: Color {
-        switch state {
-        case .right: Theme.onAccent
-        case .wrong: Theme.onAccent
-        default: Theme.ink2
-        }
-    }
-
-    private var letterFill: Color {
-        switch state {
-        case .right: Theme.accent
-        case .wrong: Theme.overdue
-        default: Theme.well
-        }
-    }
-
-    private var accessibilityValue: Text {
-        switch state {
-        case .right: Text("Right answer")
-        case .wrong: Text("Your answer, wrong")
-        default: Text(verbatim: "")
-        }
-    }
-}
-
 /// A flashcard: the question on its face; a tap (or Show Answer) turns it over to the answer.
 private struct FlipCard: View {
     let front: String
@@ -1304,12 +1175,12 @@ private struct FlipCard: View {
             withAnimation(Theme.Motion.quick) { showsBack = flipped }
             return
         }
-        withAnimation(Theme.Motion.leave) {
+        withAnimation(Theme.Motion.quick) {
             angle = flipped ? 90 : -90
         } completion: {
             showsBack = flipped
             angle = flipped ? -90 : 90
-            withAnimation(Theme.Motion.pop) { angle = 0 }
+            withAnimation(Theme.Motion.lively) { angle = 0 }
         }
     }
 }
@@ -1496,7 +1367,7 @@ private struct ScoreRing: View {
             if reduceMotion {
                 drawn = true
             } else {
-                withAnimation(Theme.Motion.trace.delay(0.1)) { drawn = true }
+                withAnimation(Theme.Motion.gentle.delay(0.1)) { drawn = true }
             }
         }
         .accessibilityHidden(true)
@@ -1574,7 +1445,7 @@ extension AssistantQuestion {
                 guard !value.isEmpty else { return nil }
                 switch field.kind {
                 case .date:
-                    return DueDay(string: value)?.date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) ?? value
+                    return DueDay(string: value)?.date().formatted(.written.weekday(.abbreviated).day().month(.abbreviated)) ?? value
                 case .time:
                     return ReminderTime(string: value)?.date(on: .today()).formatted(date: .omitted, time: .shortened) ?? value
                 default:
@@ -1597,12 +1468,44 @@ extension AssistantPermissionRequest {
         case .updateTask: .checkSquare
         case .trashPage: .trash
         case .editPage: .pencil
+        case .publishPage, .unpublishPage: .globe
+        case .addComment: .message
+        case .changeAgent: .pencil
+        case .deleteAgent, .trashRows: .trash
+        case .useSite, .webAct, .openAddress, .webHandOver: .globe
+        case .webSignIn, .webLogin, .webCode: .lock
+        case .seeCalendar: .calendarDays
+        case .watch: .eye
+        }
+    }
+
+    /// The word of its yes.
+    var answer: LocalizedStringKey {
+        switch action {
+        case .trashPage where tool == AssistantTools.mergeTool: "Join Them"
+        case .trashPage: list == nil ? "Trash Page" : "Trash Them"
+        case .deleteAgent: "Delete"
+        case .trashRows: "Trash Them"
+        case .publishPage: "Publish"
+        case .webSignIn: "Sign In"
+        case .webHandOver, .webLogin, .webCode: "Done"
+        case .webAct: canCoverAll && isWide == true ? "Yes to All" : "Yes, do it"
+        default: "Allow"
         }
     }
 
     /// What Jot wants to do, in one line.
     var title: String {
         let target = target.isEmpty ? String(localized: "Untitled") : target
+        switch tool {
+        case AssistantTools.mergeTool:
+            let place = place.isEmpty ? String(localized: "Untitled") : place
+            return list.map { String(localized: "Join \($0.count) pages to “\(place)”") } ?? String(localized: "Join “\(target)” to “\(place)”")
+        case AssistantTools.splitTool: return String(localized: "Split “\(target)”")
+        case AssistantTools.replaceAllTool: return String(localized: "Change “\(changes["find"] ?? "")” to “\(changes["replace"] ?? "")”")
+        case JotCraft.versions: return String(localized: "Put “\(target)” back as it was")
+        default: break
+        }
         switch action {
         case .addToPage:
             return count == 1
@@ -1614,17 +1517,59 @@ extension AssistantPermissionRequest {
             }
             return String(localized: "Change the to-do “\(target)”")
         case .trashPage:
-            return String(localized: "Move “\(target)” to the Trash")
+            return list.map { String(localized: "Move \($0.count) pages to the Trash") } ?? String(localized: "Move “\(target)” to the Trash")
         case .editPage:
             return String(localized: "Edit “\(target)”")
+        case .publishPage: return String(localized: "Publish “\(target)” on the web")
+        case .unpublishPage: return String(localized: "Take “\(target)” off the web")
+        case .addComment: return String(localized: "Comment on “\(target)”")
+        case .changeAgent: return String(localized: "Change the agent “\(target)”")
+        case .deleteAgent: return String(localized: "Delete the agent “\(target)”")
+        case .trashRows: return String(localized: "Move \(count) rows of “\(target)” to the Trash")
+        case .useSite: return String(localized: "Use \(target)")
+        case .webAct:
+            if let list, list.count > 1 { return kind == "delete" ? String(localized: "Delete \(list.count) things") : String(localized: "Press \(list.count) buttons") }
+            if writes == true { return String(localized: "Write in “\(target.count > 60 ? target.prefix(58) + "…" : target)”") }
+            return String(localized: "Press “\(target.count > 60 ? target.prefix(58) + "…" : target)”")
+        case .webSignIn, .webLogin: return String(localized: "Sign in to \(place)")
+        case .webCode: return String(localized: "The code from \(place)")
+        case .webHandOver: return target
+        case .openAddress: return String(localized: "Open an address of \(target)")
+        case .seeCalendar: return String(localized: "Look at your calendar")
+        case .watch: return String(localized: "Do this by itself each time")
         }
     }
 
     /// The details under the title: each change, and where it happens.
     var details: [String] {
+        switch tool {
+        case AssistantTools.mergeTool: return (list.map(Self.names) ?? []) + [String(localized: "What's in them goes under it, and they go to the Trash. You can undo it.")]
+        case AssistantTools.splitTool: return [String(localized: "Each part becomes a page inside it. You can undo it.")]
+        case AssistantTools.replaceAllTool: return Self.names(list ?? [target]) + [String(localized: "You can undo it.")]
+        case JotCraft.versions: return [String(localized: "How it is now is kept in its History.")]
+        default: break
+        }
         switch action {
         case .addToPage, .editPage:
             return [String(localized: "It's not the page you have open.")]
+        case .publishPage: return [String(localized: "Anyone with the link will be able to read it.")]
+        case .unpublishPage: return [String(localized: "Its link will stop working.")]
+        case .addComment: return [changes["text"] ?? "", String(localized: "In your name.")]
+        case .changeAgent: return []
+        case .deleteAgent: return [String(localized: "With its thread, for good. What it wrote stays in your pages.")]
+        case .trashRows: return [String(localized: "You can restore them from the Trash for 30 days.")]
+        case .useSite:
+            let what = String(localized: "To read, press and write there for you. What counts, it will ask each time.")
+            return changes["others"].map { [what, String(localized: "It has also been on \($0).")] } ?? [what]
+        case .webAct:
+            var lines = [String(localized: "On \(place)")] + (question.map { ["«\($0)»"] } ?? []) + changes.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+            if let list, Set(list).count > 1 { lines += Self.names(list) }
+            return lines
+        case .webSignIn: return [String(localized: "As \(target). Your password goes straight to the page: \(Crew.shared.front.name) doesn't see it.")]
+        case .webHandOver, .webLogin, .webCode: return [String(localized: "It's your turn. Say when you're done and \(Crew.shared.front.name) goes on.")]
+        case .openAddress: return [changes["address"] ?? "", String(localized: "It says something to the site, not only where to go.")]
+        case .seeCalendar: return [String(localized: "What's on the days you ask about goes to the AI, so your agents can answer you. You can turn it off in Account, under Agents.")]
+        case .watch: return [place, target, String(localized: "You can take it off in its details.")]
         case .updateTask:
             var lines: [String] = []
             if changes.count > 1, let done = changes["done"] {
@@ -1633,7 +1578,7 @@ extension AssistantPermissionRequest {
             if let text = changes["text"] { lines.append(String(localized: "Rename to “\(text)”")) }
             if let due = changes["due"] {
                 if let day = DueDay(string: due) {
-                    let date = day.date().formatted(.dateTime.weekday(.wide).day().month(.wide))
+                    let date = day.date().formatted(.written.weekday(.wide).day().month(.wide))
                     lines.append(String(localized: "Due \(date)"))
                 } else {
                     lines.append(String(localized: "Remove the due date"))
@@ -1647,18 +1592,24 @@ extension AssistantPermissionRequest {
                     lines.append(String(localized: "Remove the reminder"))
                 }
             }
+            if let priority = changes["priority"] { lines.append(String(localized: TaskPriority(rawValue: priority)?.title ?? "No Priority")) }
             if !place.isEmpty { lines.append(String(localized: "In “\(place)”")) }
             return lines
         case .trashPage:
-            var lines: [String] = []
+            var lines = list.map(Self.names) ?? []
             if count == 1 {
                 lines.append(String(localized: "With its subpage."))
             } else if count > 1 {
                 lines.append(String(localized: "With its \(count) subpages."))
             }
-            lines.append(String(localized: "You can restore it from the Trash for 30 days."))
+            lines.append(list == nil ? String(localized: "You can restore it from the Trash for 30 days.") : String(localized: "You can restore them from the Trash for 30 days."))
             return lines
         }
+    }
+
+    /// The first of them by name, and how many more there are.
+    private static func names(_ list: [String]) -> [String] {
+        list.prefix(4).map { "· " + ($0.isEmpty ? String(localized: "Untitled") : $0.count > 44 ? $0.prefix(42) + "…" : $0) } + (list.count > 4 ? [String(localized: "and \(list.count - 4) more")] : [])
     }
 }
 

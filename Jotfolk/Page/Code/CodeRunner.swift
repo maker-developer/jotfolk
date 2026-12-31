@@ -158,7 +158,6 @@ final class CodeRunner {
     }
 
     func toggleCode() { withAnimation(.snappy) { change { $0.showsCode = !($0.showsCode ?? ($0.recipe == nil)) } } }
-    func clear() { withAnimation(.snappy) { change { $0.result = nil } } }
 
     private func change(_ edit: (inout CodeRunState) -> Void) {
         var state = state

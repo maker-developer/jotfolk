@@ -18,37 +18,49 @@ nonisolated struct JotClient: Sendable {
     var onAllowance: @Sendable (JotAllowance) -> Void
     /// Stream the model's reasoning, shown as Jot's "Thinking" step.
     var includeThoughts = true
-    /// When the owner picked an OpenAI model: straight to OpenAI with their own key, instead
-    /// of Jotfolk's server.
-    var openAI: (key: String, model: String)?
-    /// OpenAI models are set up but their key is gone: every answer says so.
-    var isMissingOpenAIKey = false
-
+    /// The server adds the manual of the app that the agents read too (the chat asks for it).
+    var withManual = false
+    /// Somebody waits on the phone: it thinks less and answers sooner.
+    var isOnCall = false
     /// The client for this app: the server in `CloudConfig.jotfolk`, with the signed-in session.
     static func live(includeThoughts: Bool) -> JotClient {
         JotClient(
             config: .jotfolk,
             token: { renew in try await CloudAccount.shared.accessToken(force: renew) },
             onAllowance: { allowance in Task { @MainActor in CloudAccount.shared.allowance = allowance } },
-            includeThoughts: includeThoughts,
-            openAI: AssistantModelChoice.openAIConnection,
-            isMissingOpenAIKey: AssistantModelChoice.isMissingKey
+            includeThoughts: includeThoughts
         )
     }
 
     /// Streams one answer. Without tools the request carries none (a plain answer, like a
     /// conversation's name); `maxTokens` caps how long it can be.
-    func stream(system: String, contents: [JSONValue], tools: JSONValue, maxTokens: Int = 8192) -> AsyncThrowingStream<JSONValue, Error> {
+    func stream(system: String, contents: [JSONValue], tools: JSONValue, maxTokens: Int = 16_000) -> AsyncThrowingStream<JSONValue, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    if isMissingOpenAIKey {
-                        throw AssistantFailure.server(String(localized: "Your OpenAI key isn't on this device. Add it again from the model menu."))
+                    #if DEBUG
+                    if JotScript.isOn {
+                        if let last = contents.last, let data = try? last.data() { print("SCRIPT \(String(decoding: data, as: UTF8.self).prefix(900))") }
+                        try await Task.sleep(for: .milliseconds(900))
+                        await MainActor.run { JotScript.told = contents.compactMap { try? $0.data() }.map { String(decoding: $0, as: UTF8.self) }.joined() }
+                        // The brief of an old thread isn't one of the script's turns.
+                        for part in system.contains("a helper of Jot") ? await JotScript.named(JotScript.helper(contents), of: system) : tools.arrayValue?.isEmpty == true ? [["text": "Hablaron de un curso de fotografía."]] : await JotScript.named(JotScript.next()) {
+                            // Words come a few at a time, as they do.
+                            for piece in part["text"]?.stringValue?.split(separator: " ", omittingEmptySubsequences: false).map({ JSONValue.object(["text": .string($0 + " ")]) }) ?? [part] {
+                                continuation.yield(piece)
+                                try await Task.sleep(for: .milliseconds(38))
+                            }
+                        }
+                        continuation.finish()
+                        return
                     }
+                    #endif
+                    // The photos it has to look at are given it from the account: they have to be there.
+                    try await ChatFiles.shared.ready(ChatCompletions.photos(in: contents).map { ($0.id, $0.hash) })
                     var request = try await makeRequest(system: system, contents: contents, tools: tools, maxTokens: maxTokens, renewToken: false)
                     var (bytes, response) = try await URLSession.shared.bytes(for: request)
                     var status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                    if status == 401, openAI == nil {
+                    if status == 401 {
                         // The session was turned down: renew it once and ask again.
                         request = try await makeRequest(system: system, contents: contents, tools: tools, maxTokens: maxTokens, renewToken: true)
                         (bytes, response) = try await URLSession.shared.bytes(for: request)
@@ -58,44 +70,11 @@ nonisolated struct JotClient: Sendable {
                        let allowance = JotAllowance(headers: http.allHeaderFields.reduce(into: [:]) { $0["\($1.key)"] = "\($1.value)" }) {
                         onAllowance(allowance)
                     }
-                    // Each model takes its own reasoning setting with tools (some only off, some only
-                    // low or more): when OpenAI turns one down, ask again with what it says it takes,
-                    // and remember it for that model. A model that turns down everything it asks
-                    // for can't use Jot's tools here: it leaves the menu.
-                    var tried: Set<String?> = [openAI.flatMap { AssistantModelChoice.reasoningEffort[$0.model] }]
-                    while let openAI, !(200..<300).contains(status), tried.count <= 3 {
-                        var data = Data()
-                        for try await byte in bytes {
-                            data.append(byte)
-                            if data.count > 64_000 { break }
-                        }
-                        let message = AssistantFailure.message(in: try? JSONValue(data: data)) ?? "HTTP \(status)"
-                        guard status == 400, message.contains("reasoning_effort") else {
-                            throw AssistantFailure.server("OpenAI: " + message)
-                        }
-                        guard let effort = AssistantModelChoice.effort(after: message, sent: AssistantModelChoice.reasoningEffort[openAI.model]),
-                              !tried.contains(effort)
-                        else {
-                            AssistantModelChoice.reasoningEffort[openAI.model] = nil
-                            AssistantModelChoice.dropToolless(openAI.model)
-                            let name = AssistantModelChoice.displayName(openAI.model)
-                            throw AssistantFailure.server(String(localized: "\(name) can't use Jot's tools yet. Pick another model."))
-                        }
-                        AssistantModelChoice.reasoningEffort[openAI.model] = effort
-                        tried.insert(effort)
-                        request = try await makeRequest(system: system, contents: contents, tools: tools, maxTokens: maxTokens, renewToken: false)
-                        (bytes, response) = try await URLSession.shared.bytes(for: request)
-                        status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                    }
                     guard (200..<300).contains(status) else {
                         var data = Data()
                         for try await byte in bytes {
                             data.append(byte)
                             if data.count > 64_000 { break }
-                        }
-                        if openAI != nil {
-                            // OpenAI's own words: a wrong key, no credit, an unknown model…
-                            throw AssistantFailure.server("OpenAI: " + (AssistantFailure.message(in: try? JSONValue(data: data)) ?? "HTTP \(status)"))
                         }
                         throw AssistantFailure.from(status: status, data: data)
                     }
@@ -108,10 +87,6 @@ nonisolated struct JotClient: Sendable {
                         if payload == "[DONE]" { break }
                         guard !payload.isEmpty, let json = try? JSONValue(data: Data(payload.utf8)) else { continue }
                         if (json["error"] ?? .null) != .null || json["errors"]?.arrayValue?.isEmpty == false {
-                            if openAI != nil {
-                                // OpenAI's own words, not a guess about Jotfolk's server.
-                                throw AssistantFailure.server("OpenAI: " + (AssistantFailure.message(in: json) ?? payload))
-                            }
                             throw AssistantFailure.from(status: 500, data: Data(payload.utf8))
                         }
                         for part in reader.read(json) {
@@ -128,6 +103,8 @@ nonisolated struct JotClient: Sendable {
                     continuation.finish()
                 } catch let error as URLError where Self.offlineCodes.contains(error.code) {
                     continuation.finish(throwing: AssistantFailure.offline)
+                } catch SyncFailure.offline {
+                    continuation.finish(throwing: AssistantFailure.offline)
                 } catch let error as URLError where error.code == .cancelled {
                     continuation.finish(throwing: CancellationError())
                 } catch {
@@ -139,27 +116,6 @@ nonisolated struct JotClient: Sendable {
     }
 
     private func makeRequest(system: String, contents: [JSONValue], tools: JSONValue, maxTokens: Int, renewToken: Bool) async throws -> URLRequest {
-        if let openAI {
-            var body: [String: JSONValue] = [
-                "model": .string(openAI.model),
-                "messages": .array(ChatCompletions.messages(system: system, contents: contents)),
-                "stream": true,
-                "stream_options": ["include_usage": true],
-                "max_completion_tokens": .number(Double(maxTokens)),
-            ]
-            if tools.arrayValue?.isEmpty == false {
-                body["tools"] = ChatCompletions.tools(tools)
-                body["tool_choice"] = "auto"
-                if let effort = AssistantModelChoice.reasoningEffort[openAI.model] { body["reasoning_effort"] = .string(effort) }
-            }
-            var request = URLRequest(url: AssistantModelChoice.openAIChat, timeoutInterval: 120)
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-            request.setValue("Bearer \(openAI.key)", forHTTPHeaderField: "Authorization")
-            request.httpBody = try JSONValue.object(body).data()
-            return request
-        }
         // The server picks the model and the settings that suit it; the app only says whether
         // it wants thinking (off after a model refused the setting).
         var body: [String: JSONValue] = [
@@ -168,6 +124,8 @@ nonisolated struct JotClient: Sendable {
             // starts looping can't stream on without end. The server caps it too.
             "max_tokens": .number(Double(maxTokens)),
             "jot_thoughts": .bool(includeThoughts),
+            "jot_manual": .bool(withManual),
+            "jot_call": .bool(isOnCall),
         ]
         if tools.arrayValue?.isEmpty == false {
             body["tools"] = ChatCompletions.tools(tools)

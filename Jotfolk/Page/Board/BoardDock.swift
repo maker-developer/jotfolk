@@ -66,7 +66,7 @@ struct BoardDock: View {
         let isOn = model.tool == .select
         return Button { model.tool = isOn ? .instrument(model.kit.last) : .select } label: {
             Image(systemName: isOn ? "cursorarrow.motionlines" : "cursorarrow")
-                .font(.system(size: 19, weight: .medium))
+                .font(.system(size: Theme.Size.title, weight: .medium))
                 .contentTransition(.symbolEffect(.replace))
                 .foregroundStyle(isOn ? Color(uiColor: BoardPaint.hex(0xFFFAEF)) : Theme.ink)
                 .frame(width: 44, height: 44)
@@ -106,11 +106,11 @@ struct BoardDock: View {
                 .frame(width: InstrumentArt.size.width, height: Self.stand, alignment: .top)
                 // The glass's lower edge hides where they stand.
                 .clipShape(Rectangle().offset(y: -3))
-                .shadow(color: .black.opacity(isOn ? 0.18 : 0), radius: 5, x: 1, y: 2)
+                .jfShadow(.resting, isOn: isOn)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .animation(reduceMotion ? nil : .spring(duration: 0.36, bounce: 0.36), value: isOn)
+        .animation(reduceMotion ? nil : Theme.Motion.lively, value: isOn)
         .id(tool.id)
         .accessibilityLabel(Text(name))
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -219,7 +219,7 @@ struct BoardInkPanel: View {
                 .accessibilityLabel(Text("Strength"))
             Image(systemName: "drop.fill").foregroundStyle(Theme.ink2)
         }
-        .font(.system(size: 14, weight: .semibold))
+        .font(.system(size: Theme.Size.label, weight: .semibold))
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 8), spacing: 6) {
             ForEach(Array(BoardPalette.colors.enumerated()), id: \.element) { index, color in
                 Button { model.color(color) } label: {
@@ -407,7 +407,7 @@ struct BoardAddPanel: View {
         VStack(spacing: 6) {
             art().frame(width: 58, height: 46)
             Text(name)
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: Theme.Size.note, weight: .medium))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)

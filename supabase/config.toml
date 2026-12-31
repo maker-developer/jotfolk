@@ -15,3 +15,10 @@ verify_jwt = false
 [functions.share-link]
 # Opened by anyone with a share link, signed in or not: it only redirects into the app.
 verify_jwt = false
+
+[functions.calls]
+# The function checks the session itself, before it opens the call.
+verify_jwt = false
+
+[functions.calls-b]
+verify_jwt = false

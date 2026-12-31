@@ -48,6 +48,26 @@ struct RealtimeTests {
         #expect(signal(#"{"topic":"realtime:user:a","event":"system","payload":{"status":"ok","message":"Subscribed"},"ref":null}"#) == .other)
     }
 
+    @Test func hearsWhereAnAgentIsWorking() throws {
+        let agent = try #require(UUID(uuidString: "0B5C8A8E-6D1F-4A51-9A4D-1D2A3B4C5D6E"))
+        let run = try #require(UUID(uuidString: "1B5C8A8E-6D1F-4A51-9A4D-1D2A3B4C5D6E"))
+        func signal(_ payload: String) throws -> LiveChannel.Signal {
+            let text = #"{"topic":"realtime:user:a","event":"broadcast","payload":{"event":"agent","type":"broadcast","payload":\#(payload)},"ref":null}"#
+            return LiveChannel.signal(of: try #require(RealtimeMessage(text: text)), joinRef: "1")
+        }
+        let ids = #""agent":"\#(agent.uuidString.lowercased())","run":"\#(run.uuidString.lowercased())""#
+        #expect(try signal("{\(ids),\"step\":9,\"kind\":\"going\",\"tool\":\"read_page\",\"place\":{\"in\":\"page\",\"page\":\"\(run.uuidString)\"},\"status\":\"running\"}")
+            == .agent(AgentSignal(agent: agent, run: run, step: 9, kind: .going, tool: "read_page", place: .page(run), status: .running)))
+        // Only the run changed.
+        #expect(try signal("{\(ids),\"step\":null,\"kind\":null,\"tool\":null,\"place\":null,\"status\":\"done\"}")
+            == .agent(AgentSignal(agent: agent, run: run, status: .done)))
+        // What a newer server says that this app doesn't know is left out.
+        #expect(try signal("{\(ids),\"kind\":\"dancing\",\"place\":{\"in\":\"the moon\"},\"status\":\"asleep\",\"mood\":1}")
+            == .agent(AgentSignal(agent: agent, run: run)))
+        #expect(try signal(#"{"agent":"nobody"}"#) == .other)
+        #expect(try signal("null") == .other)
+    }
+
     @Test func followsWhoIsHere() throws {
         var roster = PresenceRoster()
         let state = try JSONValue(data: Data("""

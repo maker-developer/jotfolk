@@ -116,7 +116,7 @@ struct SelectableBlock: ViewModifier {
         content
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                         .fill(Theme.accent.opacity(0.09))
                         .padding(.horizontal, -Theme.Space.s)
                         .padding(.vertical, -3)
@@ -127,7 +127,7 @@ struct SelectableBlock: ViewModifier {
                 if isSelecting {
                     // Apple's own circle, which turns into a filled check, as in Mail and Photos.
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 18, weight: .regular))
+                        .font(.system(size: Theme.Size.title, weight: .regular))
                         .foregroundStyle(isSelected ? Theme.accent : Theme.graphite.opacity(0.5))
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 20, height: 20)

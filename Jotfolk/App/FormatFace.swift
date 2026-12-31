@@ -3,41 +3,48 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-// The face of each thing Jotfolk makes, the way a Word or an Excel file has one: its own cut-out
-// shape and its own color, the same everywhere (the + menu, Home, Pages, the bar, search). All
-// are made alike, in gouache: a flat coat of paint, a second, darker one showing under its lower
-// edge, a dry brush over the top, and one sign in cream. Drawn on a 48-point grid.
+// The face of each thing Jotfolk makes, the way a Word or an Excel file has one, the same everywhere
+// (the + menu, Projects, the bar, search). All are one family: a clean sheet with its corner
+// turned, in the color the whole world knows that kind of file by, and one white sign that says what
+// is in it. What isn't a file (a to-do, a reminder) is a disc. Drawn on a 48-point grid, everything
+// even about its middle: what has two sides is one side and its reflection.
 
 enum PageFormat: String, CaseIterable, Identifiable {
-    case document, checklist, drawing, sheet, database, project, todo, reminder
+    case document, checklist, drawing, paper, deck, sheet, database, meeting, project, todo, reminder
 
     var id: String { rawValue }
 
-    /// Its color: solid in both modes, never shared with another format.
+    /// The color its kind is known by anywhere: Word's blue, Excel's green, PowerPoint's orange. Never shared.
     var paint: Color {
         switch self {
-        case .document: .dynamic(light: 0x4A7BD4, dark: 0x5C8BE2)
-        case .checklist: .dynamic(light: 0xCF8E22, dark: 0xD79A34)
-        case .drawing: .dynamic(light: 0xDB6389, dark: 0xE0769A)
-        case .sheet: .dynamic(light: 0x3B9767, dark: 0x46A776)
-        case .database: .dynamic(light: 0x7C64CC, dark: 0x8D77DB)
-        case .project: .dynamic(light: 0x3F4A5E, dark: 0x66758F)
-        case .todo: .dynamic(light: 0x25959A, dark: 0x33A5AA)
-        case .reminder: .dynamic(light: 0xDC5F40, dark: 0xE5714F)
+        case .document: .dynamic(light: 0xF2A90F, dark: 0xF2A90F)
+        case .checklist: .dynamic(light: 0x14A3A8, dark: 0x14A3A8)
+        case .drawing: .dynamic(light: 0xE0458B, dark: 0xE0458B)
+        case .paper: .dynamic(light: 0x2B7CD3, dark: 0x2B7CD3)
+        case .deck: .dynamic(light: 0xEE6A3F, dark: 0xEE6A3F)
+        case .sheet: .dynamic(light: 0x21A366, dark: 0x21A366)
+        case .database: .dynamic(light: 0x8457E8, dark: 0x8457E8)
+        case .meeting: .dynamic(light: 0xC22F55, dark: 0xD63F66)
+        case .project: .dynamic(light: 0x465267, dark: 0x7A88A1)
+        case .todo: .dynamic(light: 0x3D7BF4, dark: 0x3D7BF4)
+        case .reminder: .dynamic(light: 0xF0444B, dark: 0xF0444B)
         }
     }
 
-    /// The first coat, showing under the lower edge.
+    /// The same, deeper: where the light goes at its foot.
     var under: Color {
         switch self {
-        case .document: .dynamic(light: 0x335CA8, dark: 0x3C64B0)
-        case .checklist: .dynamic(light: 0xA26A10, dark: 0xA6731F)
-        case .drawing: .dynamic(light: 0xB24468, dark: 0xB25272)
-        case .sheet: .dynamic(light: 0x28744D, dark: 0x2E7C55)
-        case .database: .dynamic(light: 0x5B46A5, dark: 0x6552B0)
-        case .project: .dynamic(light: 0x283142, dark: 0x47546B)
-        case .todo: .dynamic(light: 0x166F74, dark: 0x1F7C81)
-        case .reminder: .dynamic(light: 0xB04327, dark: 0xB55034)
+        case .document: .dynamic(light: 0xD98A00, dark: 0xD98A00)
+        case .checklist: .dynamic(light: 0x0B7F86, dark: 0x0B7F86)
+        case .drawing: .dynamic(light: 0xB92A6C, dark: 0xB92A6C)
+        case .paper: .dynamic(light: 0x185ABD, dark: 0x185ABD)
+        case .deck: .dynamic(light: 0xC8421D, dark: 0xC8421D)
+        case .sheet: .dynamic(light: 0x107C41, dark: 0x107C41)
+        case .database: .dynamic(light: 0x6236C4, dark: 0x6236C4)
+        case .meeting: .dynamic(light: 0x93183B, dark: 0xA3244A)
+        case .project: .dynamic(light: 0x2A3344, dark: 0x56637B)
+        case .todo: .dynamic(light: 0x2459D6, dark: 0x2459D6)
+        case .reminder: .dynamic(light: 0xCB2530, dark: 0xCB2530)
         }
     }
 
@@ -46,8 +53,11 @@ enum PageFormat: String, CaseIterable, Identifiable {
         case .document: "Page"
         case .checklist: "Checklist"
         case .drawing: "Drawing"
+        case .paper: "Document"
+        case .deck: "Presentation"
         case .sheet: "Spreadsheet"
         case .database: "Database"
+        case .meeting: "Meeting"
         case .project: "Code Project"
         case .todo: "To-do"
         case .reminder: "Reminder"
@@ -59,8 +69,11 @@ enum PageFormat: String, CaseIterable, Identifiable {
         case .document: "Blank, for anything"
         case .checklist: "Starts with boxes to tick"
         case .drawing: "A canvas to draw by hand"
+        case .paper: "On paper, like Word"
+        case .deck: "Slides, like PowerPoint"
         case .sheet: "Cells and formulas, like Excel"
         case .database: "A table with views and filters"
+        case .meeting: "Recorded and written down, with its notes"
         case .project: "An app, a website or a script, with its files"
         case .todo: "With a date if you like"
         case .reminder: "Rings at the time you choose"
@@ -79,8 +92,8 @@ struct FormatFace: View {
     var painted: CGFloat = 1
 
     /// A sheet of paper and its turned corner, for the faces of files.
-    static let sheet = FaceArt.of(.document).body
-    static let fold = FaceArt.of(.document).fold ?? Path()
+    static let sheet = FaceArt.file
+    static let fold = FaceArt.fold
 
     var body: some View {
         FaceCanvas(format: format, painted: painted)
@@ -101,23 +114,18 @@ private struct FaceCanvas: View, @MainActor Animatable {
     var body: some View {
         Canvas { context, size in
             let unit = size.width / 48
-            // Small faces lose the brushwork and get a bolder sign, so they still read.
+            // Small faces get a bolder sign and none of the fine light, so they still read.
             let isSmall = size.width < 25
             context.scaleBy(x: unit, y: unit)
             let art = FaceArt.of(format)
-
-            HandCut.coat(&context, body: art.body, paint: format.paint, under: format.under, isSmall: isSmall)
-            if let fold = art.fold {
-                context.fill(fold, with: .color(PageFormat.cream.opacity(0.62)))
-            }
-            for (path, color) in art.spots {
-                context.fill(path, with: .color(color.opacity(min(1, painted * 1.6))))
-            }
+            FaceArt.lay(&context, body: art.body, paint: format.paint, under: format.under, hasFold: art.isFile, isSmall: isSmall)
+            guard painted > 0.01 else { return }
+            var ink = context
+            ink.opacity = min(1, painted * 1.6)
+            ink.fill(art.plate, with: .color(.white))
+            ink.stroke(art.cut, with: .color(format.under), style: StrokeStyle(lineWidth: art.cutWeight * (isSmall ? 1.2 : 1), lineCap: art.cutCap, lineJoin: .round))
             let sign = painted >= 1 ? art.sign : art.sign.trimmedPath(from: 0, to: max(0.001, painted))
-            if painted > 0.01 {
-                context.stroke(sign, with: .color(PageFormat.cream),
-                               style: StrokeStyle(lineWidth: art.weight * (isSmall ? 1.22 : 1), lineCap: .round, lineJoin: .round))
-            }
+            context.stroke(sign, with: .color(.white), style: StrokeStyle(lineWidth: art.weight * (isSmall ? 1.2 : 1), lineCap: .round, lineJoin: .round))
         }
     }
 }
@@ -177,140 +185,172 @@ enum HandCut {
 
 // MARK: - The drawings
 
-/// One face's shapes: its cut-out body, a folded corner, its sign in line and its spots of paint.
-private struct FaceArt {
-    var body: Path
-    var fold: Path?
+/// One face's shapes: its body, what's white in it, what's cut out of the white, and its sign in line.
+struct FaceArt {
+    var body: Path = FaceArt.file
+    var isFile = true
+    var plate = Path()
+    var cut = Path()
+    var cutWeight: CGFloat = 2.2
+    var cutCap: CGLineCap = .butt
     var sign = Path()
-    var weight: CGFloat = 3.2
-    var spots: [(Path, Color)] = []
+    var weight: CGFloat = 3
 
     static func of(_ format: PageFormat) -> FaceArt { all[format]! }
     private static let all = Dictionary(uniqueKeysWithValues: PageFormat.allCases.map { ($0, make($0)) })
 
     private static func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-
+    private static func box(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ radius: CGFloat) -> Path {
+        Path(roundedRect: CGRect(x: x, y: y, width: width, height: height), cornerRadius: radius, style: .continuous)
+    }
     private static func line(_ path: inout Path, _ points: CGPoint...) {
         path.move(to: points[0])
         for point in points.dropFirst() { path.addLine(to: point) }
     }
 
-    private static func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path {
-        Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+    /// A sheet 33 wide and 43 tall, its middle at 24, with its corner cut at 45 degrees.
+    static let file: Path = {
+        var path = Path()
+        path.move(to: p(24, 2.5))
+        path.addArc(tangent1End: p(28.5, 2.5), tangent2End: p(40.5, 14.5), radius: 2)
+        path.addArc(tangent1End: p(40.5, 14.5), tangent2End: p(40.5, 45.5), radius: 2)
+        path.addArc(tangent1End: p(40.5, 45.5), tangent2End: p(7.5, 45.5), radius: 6)
+        path.addArc(tangent1End: p(7.5, 45.5), tangent2End: p(7.5, 2.5), radius: 6)
+        path.addArc(tangent1End: p(7.5, 2.5), tangent2End: p(24, 2.5), radius: 6)
+        path.closeSubpath()
+        return path
+    }()
+    /// The corner itself, turned: the same triangle on the other side of the cut.
+    static let fold: Path = {
+        var path = Path()
+        path.move(to: p(28.5, 2.5))
+        path.addLine(to: p(40.5, 14.5))
+        path.addArc(tangent1End: p(28.5, 14.5), tangent2End: p(28.5, 2.5), radius: 3.6)
+        path.closeSubpath()
+        return path
+    }()
+    static let disc = Path(ellipseIn: CGRect(x: 3.5, y: 3.5, width: 41, height: 41))
+
+    /// The body in its color, lit from right above so both its sides are the same, a thread of light
+    /// along its top edge, and its corner in a paler tint with its shadow under it.
+    static func lay(_ context: inout GraphicsContext, body: Path, paint: Color, under: Color, hasFold: Bool, isSmall: Bool = false) {
+        context.fill(body, with: .linearGradient(Gradient(colors: [paint, under]), startPoint: p(24, 2.5), endPoint: p(24, 45.5)))
+        var inside = context
+        inside.clip(to: body)
+        if !isSmall {
+            inside.stroke(body, with: .linearGradient(Gradient(colors: [.white.opacity(0.34), .white.opacity(0)]), startPoint: p(24, 2.5), endPoint: p(24, 20)), lineWidth: 1.5)
+        }
+        guard hasFold else { return }
+        if !isSmall {
+            inside.fill(fold.applying(CGAffineTransform(translationX: -1.3, y: 1.3)), with: .color(under.opacity(0.55)))
+        }
+        inside.fill(fold, with: .color(paint))
+        inside.fill(fold, with: .linearGradient(Gradient(colors: [.white.opacity(0.42), .white.opacity(0.68)]), startPoint: p(34.5, 8.5), endPoint: p(28.5, 14.5)))
+    }
+
+    /// A shape and its reflection across the middle.
+    private static func mirrored(_ half: Path) -> Path {
+        var path = half
+        path.addPath(half.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 48, ty: 0)))
+        return path
     }
 
     private static func make(_ format: PageFormat) -> FaceArt {
-        var art: FaceArt
+        // Every sign of a file sits in the same box, 20 by 17 around (24, 30), and is even about its middle.
+        var art = FaceArt()
         switch format {
         case .document:
-            // A sheet of paper with its corner turned.
-            var body = Path()
-            body.move(to: p(14.5, 3.6))
-            body.addLine(to: p(28.6, 3.2))
-            body.addLine(to: p(40.4, 14.8))
-            body.addLine(to: p(40.7, 38))
-            body.addCurve(to: p(34, 45), control1: p(40.8, 43), control2: p(38.6, 44.8))
-            body.addLine(to: p(14, 45.2))
-            body.addCurve(to: p(7.4, 38.4), control1: p(9.4, 45.2), control2: p(7.4, 43))
-            body.addLine(to: p(7.7, 10.4))
-            body.addCurve(to: p(14.5, 3.6), control1: p(7.8, 5.8), control2: p(10, 3.8))
-            body.closeSubpath()
-            art = FaceArt(body: body)
-            var fold = Path()
-            fold.move(to: p(28.6, 3.2))
-            fold.addLine(to: p(40.4, 14.8))
-            fold.addLine(to: p(32.6, 15))
-            fold.addCurve(to: p(28.4, 10.8), control1: p(29.8, 15), control2: p(28.4, 13.6))
-            fold.closeSubpath()
-            art.fold = fold
-            line(&art.sign, p(15.5, 22.6), p(32.5, 22.2))
-            line(&art.sign, p(15.5, 29.6), p(32.4, 29.8))
-            line(&art.sign, p(15.6, 36.6), p(25.6, 36.4))
-
-        case .checklist:
-            // A card with one thing done and one to go.
-            art = FaceArt(body: HandCut.tile(p(5.5, 4), p(43, 5), p(42, 44), p(4.6, 43.4), radius: 14))
-            line(&art.sign, p(11.8, 17), p(15.4, 20.8), p(21.4, 12.8))
-            line(&art.sign, p(27.4, 17), p(36, 16.8))
-            art.sign.addEllipse(in: CGRect(x: 12.6, y: 27, width: 7.6, height: 7.6))
-            line(&art.sign, p(27.4, 30.8), p(36, 31))
-
-        case .drawing:
-            // A painter's palette, with four wet colors.
-            var body = Path()
-            body.move(to: p(23.4, 4))
-            body.addCurve(to: p(45, 21.4), control1: p(36, 3.4), control2: p(45.2, 11))
-            body.addCurve(to: p(35.2, 30.4), control1: p(44.8, 28), control2: p(41, 30.4))
-            body.addCurve(to: p(29.6, 36), control1: p(31, 30.4), control2: p(28.6, 32.4))
-            body.addCurve(to: p(23.4, 44.6), control1: p(30.8, 40.8), control2: p(29, 44.4))
-            body.addCurve(to: p(3.2, 24.8), control1: p(12, 45), control2: p(3.4, 36.6))
-            body.addCurve(to: p(23.4, 4), control1: p(3, 12.4), control2: p(11.4, 4.6))
-            body.closeSubpath()
-            art = FaceArt(body: body)
-            art.spots = [
-                (dot(12.6, 23.4, 3.8), Color(red: 1, green: 0.84, blue: 0.45)),
-                (dot(18.6, 34.4, 3.8), Color(red: 0.74, green: 0.93, blue: 0.76)),
-                (dot(20.4, 12.8, 3.8), PageFormat.cream),
-                (dot(32.8, 16.6, 3.8), Color(red: 0.72, green: 0.86, blue: 1)),
-            ]
+            // A note: a few loose lines.
+            line(&art.sign, p(15.4, 23.5), p(32.6, 23.5))
+            line(&art.sign, p(15.4, 30), p(32.6, 30))
+            line(&art.sign, p(15.4, 36.5), p(25, 36.5))
+            art.weight = 2.8
+        case .paper:
+            // A printed page: its title in the middle, and its text lined up on both sides.
+            art.plate = box(18, 20.6, 12, 4.4, 1.6)
+            for y in [29.8, 34.3, 38.8] as [CGFloat] { line(&art.sign, p(15, y), p(33, y)) }
+            art.weight = 2
         case .sheet:
-            // A block of cells: the headings pale, the cells bright.
-            art = FaceArt(body: HandCut.tile(p(3.6, 5), p(44, 4), p(44.4, 43.4), p(4.2, 44.2), radius: 11))
-            for (row, y) in [10.2, 20, 29.8].enumerated() {
-                let pale = PageFormat.cream.opacity(0.55)
-                art.spots.append((HandCut.tile(p(10, y), p(18.6, y), p(18.6, y + 6.8), p(10, y + 6.8), radius: 2.2, bow: 0), pale))
-                art.spots.append((HandCut.tile(p(22, y), p(38.4, y), p(38.4, y + 6.8), p(22, y + 6.8), radius: 2.2, bow: 0), row == 0 ? pale : PageFormat.cream))
-            }
-
+            // Cells: two columns and three rows, all the same.
+            art.plate = box(14, 21, 20, 18, 2.8)
+            line(&art.cut, p(14, 27), p(34, 27))
+            line(&art.cut, p(14, 33), p(34, 33))
+            line(&art.cut, p(24, 21), p(24, 39))
+            art.cutWeight = 1.9
+        case .deck:
+            // A slide, with bars going up, as far from each other as from its edges.
+            art.plate = box(13, 21.5, 22, 17, 2.8)
+            line(&art.cut, p(18.5, 35), p(18.5, 31.4))
+            line(&art.cut, p(24, 35), p(24, 28.2))
+            line(&art.cut, p(29.5, 35), p(29.5, 25))
+            art.cutWeight = 2.9
         case .database:
-            // Three records, stacked by hand.
-            var body = HandCut.tile(p(4.6, 3.6), p(42.4, 4), p(42.2, 16), p(4.4, 15.8), radius: 5, bow: 0.4)
-            body.addPath(HandCut.tile(p(6.4, 18.4), p(44.4, 18), p(44.6, 30.2), p(6.2, 30.4), radius: 5, bow: 0.4))
-            body.addPath(HandCut.tile(p(3.6, 32.8), p(41.4, 33), p(41.6, 45.2), p(3.8, 45), radius: 5, bow: 0.4))
-            art = FaceArt(body: body)
-            art.spots = [(dot(11.4, 8.8, 2.3), PageFormat.cream), (dot(13.4, 23.3, 2.3), PageFormat.cream), (dot(10.6, 37.9, 2.3), PageFormat.cream)]
-            line(&art.sign, p(19, 8.8), p(35, 8.8))
-            line(&art.sign, p(21, 23.4), p(33, 23.2))
-            line(&art.sign, p(18.2, 37.9), p(34, 38))
-            art.weight = 2.9
-
+            // The cylinder every diagram draws: its lid and two bands of one height.
+            let wide: CGFloat = 19, lid: CGFloat = 6.4
+            art.plate.addEllipse(in: CGRect(x: 14.5, y: 20.2, width: wide, height: lid))
+            art.plate.addRect(CGRect(x: 14.5, y: 23.4, width: wide, height: 13.2))
+            art.plate.addEllipse(in: CGRect(x: 14.5, y: 33.4, width: wide, height: lid))
+            for y in [23.4, 30] as [CGFloat] {
+                // The lower half of the lid, over again.
+                art.cut.move(to: p(14.5, y))
+                art.cut.addCurve(to: p(24, y + lid / 2), control1: p(14.5, y + lid * 0.276), control2: p(18.75, y + lid / 2))
+                art.cut.addCurve(to: p(33.5, y), control1: p(29.25, y + lid / 2), control2: p(33.5, y + lid * 0.276))
+            }
+            art.cutWeight = 1.7
+        case .drawing:
+            // A pencil at 45 degrees, even about its own length, over the line it drew.
+            var pencil = Path()
+            pencil.move(to: p(0, 11))
+            pencil.addLine(to: p(-3.1, 5))
+            pencil.addArc(tangent1End: p(-3.1, -9.4), tangent2End: p(3.1, -9.4), radius: 1.5)
+            pencil.addArc(tangent1End: p(3.1, -9.4), tangent2End: p(3.1, 5), radius: 1.5)
+            pencil.addLine(to: p(3.1, 5))
+            pencil.closeSubpath()
+            var ring = Path()
+            line(&ring, p(-3.4, -4.6), p(3.4, -4.6))
+            let place = CGAffineTransform(translationX: 24.4, y: 27.4).rotated(by: .pi / 4)
+            art.plate = pencil.applying(place)
+            art.cut = ring.applying(place)
+            art.cutWeight = 1.6
+            line(&art.sign, p(15.2, 39.4), p(32.8, 39.4))
+            art.weight = 2.4
+        case .meeting:
+            // A voice: five bars, the tallest in the middle.
+            for (x, half) in [(24, 9), (19, 5.6), (29, 5.6), (14, 2.2), (34, 2.2)] as [(CGFloat, CGFloat)] { line(&art.sign, p(x, 30 - half), p(x, 30 + half)) }
+            art.weight = 2.8
+        case .checklist:
+            for y in [24.8, 35.2] as [CGFloat] {
+                line(&art.sign, p(13.8, y), p(16.4, y + 2.6), p(21.6, y - 2.6))
+                line(&art.sign, p(26.6, y), p(34.2, y))
+            }
+            art.weight = 2.6
         case .project:
-            // A window with code in it.
-            art = FaceArt(body: HandCut.tile(p(2.6, 8), p(45, 7), p(45.6, 41), p(3.2, 41.8), radius: 11))
-            line(&art.sign, p(16.4, 17), p(10.4, 23.6), p(16.6, 30.2))
-            line(&art.sign, p(26.6, 14.6), p(21.6, 32.6))
-            line(&art.sign, p(31.8, 17), p(37.8, 23.6), p(31.6, 30.2))
-
+            var bracket = Path()
+            line(&bracket, p(18.8, 24.2), p(13, 30), p(18.8, 35.8))
+            art.sign = mirrored(bracket)
+            line(&art.sign, p(26, 22), p(22, 38))
+            art.weight = 2.6
         case .todo:
-            // A pebble with its tick.
-            var body = Path()
-            body.move(to: p(25, 3))
-            body.addCurve(to: p(45, 22), control1: p(37, 2.8), control2: p(44.6, 11))
-            body.addCurve(to: p(25.6, 45), control1: p(45.6, 35), control2: p(37.6, 44.4))
-            body.addCurve(to: p(3, 25.4), control1: p(13, 45.6), control2: p(3.4, 37.6))
-            body.addCurve(to: p(25, 3), control1: p(2.6, 12.4), control2: p(12, 3.2))
-            body.closeSubpath()
-            art = FaceArt(body: body)
-            line(&art.sign, p(14.4, 23.8), p(21.4, 30.8), p(34, 15.6))
-            art.weight = 4.4
-
+            art.body = disc
+            art.isFile = false
+            line(&art.sign, p(15.2, 24.6), p(21.2, 30.6), p(32.8, 19))
+            art.weight = 4
         case .reminder:
-            // A bell, its clapper swinging.
-            var body = Path()
-            body.move(to: p(24.2, 2.8))
-            body.addCurve(to: p(38.2, 18.4), control1: p(33.4, 2.6), control2: p(38, 9))
-            body.addCurve(to: p(44.4, 34), control1: p(38.4, 27), control2: p(41, 29.6))
-            body.addCurve(to: p(41, 38.6), control1: p(46, 36.4), control2: p(44.2, 38.4))
-            body.addLine(to: p(7, 38.8))
-            body.addCurve(to: p(3.8, 34.2), control1: p(3.8, 38.8), control2: p(2.2, 36.6))
-            body.addCurve(to: p(10, 18.6), control1: p(7, 29.8), control2: p(9.8, 27))
-            body.addCurve(to: p(24.2, 2.8), control1: p(10.2, 9.2), control2: p(15, 3))
-            body.closeSubpath()
-            body.addEllipse(in: CGRect(x: 18.6, y: 40, width: 11.6, height: 6.4))
-            art = FaceArt(body: body)
-            art.sign.move(to: p(16.8, 19.4))
-            art.sign.addCurve(to: p(23.6, 10), control1: p(16.8, 14), control2: p(19.4, 10.6))
-            line(&art.sign, p(13, 30.4), p(35.4, 30.2))
+            art.body = disc
+            art.isFile = false
+            // Half a bell and its clapper, and the same again.
+            var bell = Path()
+            bell.move(to: p(24, 11.2))
+            bell.addCurve(to: p(32.4, 20.2), control1: p(28.9, 11.2), control2: p(32.4, 15))
+            bell.addCurve(to: p(35.6, 28.8), control1: p(32.4, 24.9), control2: p(33.6, 26.9))
+            bell.addCurve(to: p(34.6, 31.6), control1: p(36.8, 30), control2: p(36.2, 31.6))
+            bell.addLine(to: p(24, 31.6))
+            bell.closeSubpath()
+            bell.move(to: p(24, 33.8))
+            bell.addLine(to: p(28.4, 33.8))
+            bell.addCurve(to: p(24, 37.6), control1: p(28, 36.2), control2: p(26.2, 37.6))
+            bell.closeSubpath()
+            art.plate = mirrored(bell)
         }
         return art
     }

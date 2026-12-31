@@ -6,34 +6,43 @@
 // twice. When a response asks for tools, they run here, their results are kept in the run as
 // they come (a wake that ends half way never runs one twice), and they go back in one request.
 // The run ends when the agent calls finish, asks the person something (it waits), fails, or
-// reaches its limits.
+// reaches its limits. How a long one goes on by itself, and is checked before it ends, is in
+// stretches.ts.
 
 import { instructions, NUDGE, type Agent, type Run, type RunState } from "./prompt.ts";
-import { declarations, runTool, type Store, type ToolStep } from "./tools.ts";
-
-export const LIMITS = {
-  /** Requests per run: plenty for a long job done in parts, a stop for one going in circles. */
-  steps: 80,
-  /** Tokens read per run (most of them cached), so a runaway can't spend without end. */
-  inputTokens: 6_000_000,
-  /** Failures in a row (OpenAI or the network) before the run gives up. */
-  errors: 5,
-  /** The longest answer one request may write. */
-  outputTokens: 32_000,
-};
+import { appAnswer, appStep, appTools, goesByItself, hasApp, isAppTool, saysNothing, splitRequest } from "./app.ts";
+import type { ClaudeClient } from "../_shared/models.ts";
+import { claude } from "./claude.ts";
+import { mapOf } from "./map.ts";
+import { onWeb, THREAD, type Place } from "./places.ts";
+import { check, CUT_BY_THE_DAY, CUT_SHORT, goingOn, isFull, isSpent, LAST_OF_THE_DAY, LAST_WORD, LIMITS, needsCheck, nextStretch, note, NOTE_TO_SELF, pause, turning } from "./stretches.ts";
+import { brought, gather, withinSearches, withoutMarks } from "./searches.ts";
+import { declarations, destination, runTool, type Store, type ToolStep } from "./tools.ts";
 
 export interface Engine extends Store {
   openai(method: "GET" | "POST", path: string, body?: unknown): Promise<any>;
   loadAgent(id: string): Promise<Agent | null>;
   /** Saves the run's progress; false when it was stopped or removed meanwhile. */
   saveRun(run: Run, patch: Partial<Run> & { status?: string; summary?: string | null; error?: string | null; finished?: boolean }): Promise<boolean>;
-  addStep(run: Run, step: { kind: string; tool?: string | null; subject?: string | null; detail?: string | null; failed?: boolean }): Promise<void>;
+  addStep(run: Run, step: { kind: string; tool?: string | null; subject?: string | null; detail?: string | null; failed?: boolean; place?: Place | null }): Promise<void>;
   finishedAgent(agent: Agent): Promise<void>;
+  /** Addresses where the service can fetch these photos of the person's, for a while. */
+  photos?(owner: string, hashes: string[]): Promise<string[]>;
   /** The agent's earlier runs, oldest first, as the conversation they make with the person. */
   history?(run: Run): Promise<unknown[]>;
+  /** Who the person is, and what all their agents know of them. */
+  about?(owner: string): Promise<{ name: string; known: string[] }>;
+  /** What the agent's other runs of the day have used, in tokens: asked only when it has a limit. */
+  spentToday?(run: Run): Promise<number>;
   now(): number;
   sleep(ms: number): Promise<void>;
   model: string;
+  /** The model the person picked for their agents; without it, `model`. */
+  modelFor?(owner: string): Promise<{ service: "meta" | "openai" | "claude"; model: string }>;
+  /** Anthropic's client, when the server has its key. */
+  claude?: ClaudeClient;
+  /** Meta's, with OpenAI's same Responses. */
+  meta?(method: "GET" | "POST", path: string, body?: unknown): Promise<any>;
 }
 
 class Stop extends Error {}
@@ -51,8 +60,23 @@ export class OpenAIError extends Error {
 export async function advance(run: Run, env: Engine, deadline: number): Promise<void> {
   const agent = await env.loadAgent(run.agent_id);
   if (!agent) return;
+  // What this run may use of the agent's day: the person may raise it meanwhile, and the next wake sees it.
+  const room = agent.daily_tokens && env.spentToday ? agent.daily_tokens - await env.spentToday(run) : Infinity;
   const rootTitle = agent.write_root ? await env.pageTitle(agent.write_root) : null;
   let state: RunState = { ...(run.state ?? {}) };
+  const { words, app } = splitRequest(run.request);
+  const inApp = hasApp(run), byItself = goesByItself(run.request);
+  // What it's told when it goes by itself is long, and it isn't the size of the job.
+  const weighed = byItself ? "" : words;
+  // One model for the whole run, even if the person picks another meanwhile. One begun before
+  // there was a choice goes on with OpenAI's.
+  state.model ??= state.response_id || !env.modelFor ? { service: "openai", model: env.model } : await env.modelFor(agent.owner_id);
+  const thinker = state.model;
+  const isClaude = thinker.service === "claude" && env.claude !== undefined;
+  const isMeta = thinker.service === "meta" && env.meta !== undefined;
+  const service = isClaude ? "Claude" : isMeta ? "Meta" : "OpenAI";
+  const ask = isClaude ? claude(env.claude!, () => state, { now: () => env.now(), deadline }) : isMeta ? env.meta! : env.openai;
+  const tools = inApp ? withoutTwins(declarations(agent), appTools(agent, run)) : declarations(agent);
 
   const save = async (patch: Partial<Run> & Record<string, unknown> = {}) => {
     run.state = state;
@@ -60,10 +84,13 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
     if (!ok) throw new Stop();
   };
 
-  const finish = async (said: string) => {
+  const finish = async (said: string, nothingNew = false) => {
     const summary = cleanText(said).trim() || "Done.";
-    await env.addStep(run, { kind: "done", detail: summary.slice(0, 4000) });
-    await save({ status: "done", summary: summary.slice(0, 4000), finished: true });
+    await env.addStep(run, { kind: "done", detail: summary.slice(0, 4000), place: THREAD });
+    // Only a run nobody asked for may stay quiet: whatever the person said gets its reply.
+    const quiet = run.trigger === "schedule" ? nothingNew : byItself && (nothingNew || saysNothing(summary));
+    state.found = undefined;
+    await save({ status: "done", summary: summary.slice(0, 4000), finished: true, ...(quiet ? { quiet: true } : {}) });
     await env.finishedAgent(agent);
   };
 
@@ -73,47 +100,66 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
     await env.finishedAgent(agent);
   };
 
-  /// Asks OpenAI for the next response; false when the run had to end instead.
-  const submit = async (input: unknown[]): Promise<boolean> => {
-    if (run.steps >= LIMITS.steps || run.input_tokens >= LIMITS.inputTokens) {
-      await finish("I reached the most work one run may do. Run me again to continue from where I stopped.");
-      return false;
-    }
+  // What the run is about, in the person's words: their message, or the agent's task.
+  const photos = app?.photos ?? [];
+  const asked = words || (photos.length ? "(They sent photos, without words.)" : `Your task: ${agent.instructions}`);
+
+  /// Asks OpenAI for the next response. What it means for the run (`then`) is kept only once the
+  /// service has the request: one that didn't arrive is made again, the same.
+  const submit = async (input: unknown[], then: Partial<RunState> = {}): Promise<void> => {
+    const turn = state.response_id ? state.turning ?? turning(run, state, room) : undefined;
+    // Meta forgets what its searches found: it's told again, once.
+    const known = isMeta && state.response_id ? brought(state) : null;
+    // On a call there's someone waiting on the phone: it thinks less and answers sooner.
+    // The hour is the run's own, not the minute's: with the same words, what was read before is
+    // remembered by the service and costs next to nothing.
+    if (!state.clock || env.now() - state.clock > 3_600_000) state.clock = env.now();
     const body: Record<string, unknown> = {
-      model: env.model,
-      instructions: instructions(agent, run, rootTitle, new Date(env.now())),
-      input,
-      tools: declarations(agent),
+      model: thinker.model,
+      instructions: instructions(agent, run, rootTitle, new Date(state.clock)),
+      input: [...input, ...(known ? [{ role: "user", content: known }] : []), ...(turn ? [{ role: "user", content: turn === "note" ? NOTE_TO_SELF : isSpent(run, room) ? LAST_OF_THE_DAY : LAST_WORD }] : [])],
+      tools: withinSearches(tools, state),
+      ...(isMeta && agent.web ? { include: ["web_search_call.results"] } : {}),
       background: true,
       store: true,
       max_output_tokens: LIMITS.outputTokens,
-      ...(state.plain ? {} : { reasoning: { effort: "medium", summary: "auto" } }),
+      ...(state.plain ? {} : { reasoning: { effort: app?.call !== undefined ? "low" : "medium", summary: "auto" } }),
       ...(state.response_id ? { previous_response_id: state.response_id } : {}),
     };
     let made;
     try {
-      made = await env.openai("POST", "/responses", body);
+      made = await ask("POST", "/responses", body);
     } catch (error) {
       if (error instanceof OpenAIError && error.status === 400 && /reasoning/i.test(error.message) && !state.plain) {
         state.plain = true;
-        return submit(input);
+        return submit(input, then);
       }
       throw error;
     }
-    state.response_id = made.id;
-    state.errors = 0;
+    state = { ...state, ...then, response_id: made.id, errors: 0, outputs: undefined, turning: turn, ...(known ? { found: undefined } : {}) };
     run.steps += 1;
     await save();
-    return true;
+  };
+
+  /// Goes on in a new conversation, with a note of the last one; the loop opens it.
+  const goOn = async (words: string, more: Partial<RunState> = {}) => {
+    state = { ...nextStretch(run, state, words), ...more };
+    await save();
   };
 
   try {
     while (env.now() < deadline - 10_000) {
       // The person answered the question the run waits on.
       if (state.ask_call && state.answer !== undefined) {
-        const input = [...(state.outputs ?? []), output(state.ask_call, { ok: true, answer: state.answer })];
-        state = { ...state, outputs: undefined, ask_call: undefined, answer: undefined };
-        if (!(await submit(input))) return;
+        const said = appAnswer(state.answer);
+        // The app's own answer goes as it is; the person's words, as an answer. Then on with the
+        // other calls of the same turn: OpenAI wants the result of every one.
+        const result = said === state.answer
+          ? output(state.ask_call, { ok: true, answer: said })
+          : { type: "function_call_output" as const, call_id: state.ask_call, output: said };
+        if (state.ask_tool) note(state, state.ask_tool.name, state.ask_tool.args, parse(said));
+        state = { ...state, outputs: [...(state.outputs ?? []), result], ask_call: undefined, ask_tool: undefined, answer: undefined };
+        await save();
         continue;
       }
       if (state.ask_call) {
@@ -123,21 +169,49 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       if (!state.response_id) {
         // The person's message starts the run; with none, it's the plain task. What came before
         // (their messages and the agent's replies) goes first, so it's one conversation.
-        const opening = run.request.trim()
-          || (run.trigger === "schedule" ? "It's your scheduled time. Do your task now." : "Do your task now.");
+        if (state.map === undefined) {
+          state.map = await mapOf(agent, env);
+          // Its work is as good as it can be without knowing who it's for.
+          try { state.about = await env.about?.(run.owner_id); } catch (error) { console.error("about", String(error).slice(0, 200)); }
+          run.state = state;
+        }
+        const opening = words || (photos.length ? "" : run.trigger === "schedule" ? "It's your scheduled time. Do your task now." : "Do your task now.");
         const before = env.history ? await env.history(run) : [];
-        if (!(await submit([...before, { role: "user", content: opening }]))) return;
+        const parts = [...(opening ? [opening] : []), ...(state.stretch ? [goingOn(state)] : []), ...(state.checking ? [check(state, asked)] : [])];
+        const seen = photos.length && !state.blind && env.photos ? await env.photos(run.owner_id, photos) : [];
+        const said = parts.join("\n\n") || (seen.length ? "" : "(They sent photos, but they can't be seen now: say so.)");
+        // Photos go by themselves when they came so.
+        const content = seen.length ? [...(said ? [{ type: "input_text", text: said }] : []), ...seen.map((image_url) => ({ type: "input_image", image_url }))] : said;
+        try {
+          await submit([...before, { role: "user", content }], { checking: undefined });
+        } catch (error) {
+          if (!seen.length || !(error instanceof OpenAIError) || error.status !== 400) throw error;
+          // It won't take them: better its work without them than none.
+          console.error("photos", error.message.slice(0, 300));
+          state.blind = true;
+          await save();
+        }
         continue;
       }
 
-      const response = await env.openai("GET", `/responses/${state.response_id}`);
+      // Claude answers while one waits, and needs to know what it may use.
+      const response = await ask("GET", `/responses/${state.response_id}`, isClaude ? { model: thinker.model, tools } : undefined);
+      // No time left in this wake for it: the next one asks again.
+      if (response.status === "later") break;
       if (response.status === "queued" || response.status === "in_progress") {
         if (env.now() > deadline - 15_000) break;
-        await env.sleep(2_500);
+        await env.sleep(1_200);
+        continue;
+      }
+      if (response.status === "failed" && photos.length && !state.blind && !(state.did?.length) && /image|photo|picture|url|fetch|download/i.test(String(response.error?.message ?? ""))) {
+        // It took the request and couldn't get the photos: from the start, without them.
+        console.error("photos", String(response.error?.message).slice(0, 300));
+        state = { ...state, blind: true, response_id: undefined };
+        await save();
         continue;
       }
       if (response.status === "failed" || response.status === "cancelled") {
-        await fail(`OpenAI: ${response.error?.message ?? response.status}`);
+        await fail(`${service}: ${response.error?.message ?? response.status}`);
         return;
       }
 
@@ -145,72 +219,113 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       if (state.logged !== response.id) {
         run.input_tokens += response.usage?.input_tokens ?? 0;
         run.output_tokens += response.usage?.output_tokens ?? 0;
-        for (const item of items) await logItem(item, run, env);
+        state.cached = (state.cached ?? 0) + (response.usage?.input_tokens_details?.cached_tokens ?? 0);
+        gather(state, items);
+        // A note to itself isn't something it says to the person.
+        for (const item of items) if (!(state.turning === "note" && item.type === "message")) await logItem(item, run, env);
         state.logged = response.id;
         await save();
       }
 
       const calls = items.filter((item) => item.type === "function_call");
-      if (!calls.length) {
-        const words = messageText(items);
-        if (response.status === "incomplete" && response.incomplete_details?.reason === "max_output_tokens") {
-          if (!(await submit([{ role: "user", content: "Your answer was cut off. Go on, in smaller parts." }]))) return;
-          continue;
-        }
-        // In a conversation, words without tools are the reply: no need to push for finish.
-        if ((state.nudges ?? 0) >= 2 || (words && run.request.trim())) {
-          await finish(words || "Done.");
+      const reply = messageText(items);
+      if (state.turning) {
+        const ended = calls.find((call) => call.name === "finish");
+        const summary = ended ? String(parse(ended.arguments).summary ?? "").trim() : "";
+        if (state.turning === "last") {
+          await finish(summary || reply || (isSpent(run, room) ? CUT_BY_THE_DAY : CUT_SHORT));
           return;
         }
-        state.nudges = (state.nudges ?? 0) + 1;
-        if (!(await submit([{ role: "user", content: NUDGE }]))) return;
+        // Nothing left: it's done, after its check. Else, on with what's left.
+        if (!ended) await goOn(reply);
+        else if (needsCheck(state, agent, weighed)) await goOn(summary, { checked: true, checking: true });
+        else {
+          await finish(summary || reply);
+          return;
+        }
+        continue;
+      }
+      if (!calls.length) {
+        if (response.status === "incomplete" && response.incomplete_details?.reason === "max_output_tokens") {
+          await submit([{ role: "user", content: "Your answer was cut off. Go on, in smaller parts." }]);
+          continue;
+        }
+        // When the person wrote something, words without tools are the reply: no need to push for finish.
+        if ((state.nudges ?? 0) >= 2 || (reply && (words || photos.length))) {
+          if (needsCheck(state, agent, weighed)) {
+            if (isFull(run, state)) await goOn(reply, { checked: true, checking: true });
+            else await submit([{ role: "user", content: check(state, asked) }], { checked: true });
+            continue;
+          }
+          await finish(reply || "Done.");
+          return;
+        }
+        await submit([{ role: "user", content: NUDGE }], { nudges: (state.nudges ?? 0) + 1 });
         continue;
       }
 
       const outputs = [...(state.outputs ?? [])];
       let summary: string | null = null;
+      let nothingNew = false;
+      let ending: string | null = null;
       for (const call of calls) {
         if (outputs.some((o) => o.call_id === call.call_id)) continue;
         const args = parse(call.arguments);
         if (call.name === "ask_user" || call.name === "ask_choice" || call.name === "start_quiz") {
-          // The app shows these as it does in the chat: options to pick, or a quiz to take.
+          // The app shows these in the thread: options to pick, or a quiz to take.
           // The run waits; the answer (or the quiz's results) comes back as the person's words.
           const asked = waitingStep(call.name, args);
           if (!asked) {
             outputs.push(output(call.call_id, { ok: false, error: call.name === "start_quiz" ? "Give at least one question, each with its answer." : "Write the question, and for ask_choice two or more options." }));
             continue;
           }
-          await env.addStep(run, asked);
+          await env.addStep(run, { ...asked, place: THREAD });
           state.outputs = outputs;
           state.ask_call = call.call_id;
           await save({ status: "waiting", lease_until: null });
           return;
         }
+        if (isAppTool(call.name) && inApp) {
+          // The app does it in front of the person, and answers.
+          await env.addStep(run, appStep(call.name, args));
+          state.outputs = outputs;
+          state.ask_call = call.call_id;
+          state.ask_tool = { name: call.name, args };
+          await save({ status: "waiting", lease_until: null });
+          return;
+        }
         if (call.name === "finish") {
           summary = String(args.summary ?? "").trim() || "Done.";
-          outputs.push(output(call.call_id, { ok: true }));
+          nothingNew = args.nothing_new === true;
+          ending = call.call_id;
           continue;
         }
+        await goTo(destination(call.name, args, agent), call.name, run, env);
         const { result, step } = await runTool(call.name, args, agent, run, env);
         await logTool(step, run, env);
+        note(state, call.name, args, result);
         outputs.push(output(call.call_id, result));
         state.outputs = outputs;
         await save();
       }
-      if (summary !== null) {
-        state.outputs = undefined;
-        await finish(summary);
-        return;
+      if (summary !== null && ending !== null) {
+        if (nothingNew || !needsCheck(state, agent, weighed)) {
+          state.outputs = undefined;
+          await finish(summary, nothingNew);
+          return;
+        }
+        if (isFull(run, state)) await goOn(summary, { checked: true, checking: true });
+        else await submit([...outputs, output(ending, { ok: false, not_yet: check(state, asked) })], { checked: true });
+        continue;
       }
-      state.outputs = undefined;
-      if (!(await submit(outputs))) return;
+      await submit(outputs);
     }
     // Out of time for this wake: let the next one go on.
     await save({ lease_until: null });
   } catch (error) {
     if (error instanceof Stop) return;
     if (error instanceof OpenAIError && error.status >= 400 && error.status < 500 && error.status !== 429) {
-      await safely(() => fail(`OpenAI: ${error.message}`));
+      await safely(() => fail(`${service}: ${error.message}`));
       return;
     }
     state.errors = (state.errors ?? 0) + 1;
@@ -218,7 +333,8 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
     if (state.errors >= LIMITS.errors) {
       await safely(() => fail(message));
     } else {
-      await safely(() => save({ lease_until: null }));
+      // It's tried again in a while, not at once: a bad moment passes.
+      await safely(() => save({ lease_until: new Date(env.now() + pause(state.errors!)).toISOString() }));
     }
   }
 }
@@ -243,25 +359,29 @@ export function waitingStep(name: string, args: Record<string, unknown>): { kind
   return { kind: "question", tool: "start_quiz", subject: title, detail: JSON.stringify({ title, questions }) };
 }
 
+/// In the app, to-dos are made there: it knows hours, lengths and repeats, and they're seen. And so
+/// are documents and presentations, when it has them: with their pictures, and slide by slide.
+function withoutTwins(own: unknown[], app: unknown[]): unknown[] {
+  const twins = new Map([["write_document", "make_document"], ["write_presentation", "make_presentation"]]), has = new Set(app.map((tool: any) => tool.name));
+  return [...own.filter((tool: any) => tool.name !== "add_task" && !has.has(twins.get(tool.name) ?? "")), ...app];
+}
+
 function output(callID: string, value: unknown) {
   return { type: "function_call_output" as const, call_id: callID, output: JSON.stringify(value) };
 }
 
 function parse(text: unknown): Record<string, unknown> {
   try {
-    const value = JSON.parse(String(text ?? "{}"));
+    const value = JSON.parse(withoutMarks(String(text ?? "{}")));
     return value && typeof value === "object" ? value : {};
   } catch {
     return {};
   }
 }
 
-/// Drops the citation marks OpenAI's web search leaves in the words (private-use characters
-/// around "cite" and result ids), which would show as junk.
+/// Drops the marks web searches leave in the words, which would show as junk.
 export function cleanText(text: string): string {
-  return text
-    .replace(/\uE200[^\uE201]*\uE201/g, "")
-    .replace(/[\uE200-\uE2FF]/g, "")
+  return withoutMarks(text)
     .replace(/[ \t]+\n/g, "\n")
     .replace(/ {2,}/g, " ");
 }
@@ -292,17 +412,28 @@ async function logItem(item: any, run: Run, env: Engine): Promise<void> {
     }
     case "web_search_call": {
       const query = item.action?.query ?? item.action?.url ?? null;
-      await env.addStep(run, { kind: "tool", tool: "web_search", subject: query ? String(query).slice(0, 300) : null });
+      await env.addStep(run, { kind: "tool", tool: "web_search", subject: query ? String(query).slice(0, 300) : null, place: onWeb(item.action?.url) });
       break;
     }
     case "code_interpreter_call":
-      await env.addStep(run, { kind: "tool", tool: "code", detail: String(item.code ?? "").slice(0, 2000) });
+      await env.addStep(run, { kind: "tool", tool: "code", detail: String(item.code ?? "").slice(0, 2000), place: THREAD });
       break;
   }
 }
 
+/// Says where the agent is going before it works there, so its cursor arrives first. Showing
+/// it is never worth failing the work.
+async function goTo(place: Place | null, tool: string, run: Run, env: Engine): Promise<void> {
+  if (!place) return;
+  try {
+    await env.addStep(run, { kind: "going", tool, place });
+  } catch {
+    // The cursor stays where it was; the tool's own step says the place again.
+  }
+}
+
 async function logTool(step: ToolStep, run: Run, env: Engine): Promise<void> {
-  await env.addStep(run, { kind: "tool", tool: step.tool, subject: step.subject?.slice(0, 300) ?? null, detail: step.detail, failed: step.failed });
+  await env.addStep(run, { kind: "tool", tool: step.tool, subject: step.subject?.slice(0, 300) ?? null, detail: step.detail, failed: step.failed, place: step.place });
 }
 
 async function safely(work: () => Promise<void>): Promise<void> {

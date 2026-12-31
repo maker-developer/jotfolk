@@ -16,6 +16,50 @@ struct BlockRepositoryTests {
         page = repository.createPage(title: "Notes")
     }
 
+    /// Everything a block keeps in its payload comes back from what's written: a field left out of
+    /// its keys compiles, and is lost.
+    @Test func everythingInThePayloadIsReallySaved() throws {
+        let page = repository.createPage(title: "Página")
+        let block = repository.appendBlock(to: page, type: .todo, text: "Tarea")
+        block.dueDay = DueDay(string: "2030-01-02")
+        block.reminderTime = ReminderTime(hour: 9, minute: 30)
+        block.plannedMinutes = 45
+        block.isAlarm = true
+        block.repeatRule = .weekdays
+        block.priority = .high
+        block.linkedPageID = page.uuid
+        block.codeLanguage = .swift
+        block.isToggleHeading = true
+        block.embedViewID = page.uuid
+        block.table = TableContent(rows: [["Celda", ""], ["", ""]])
+        // Read as it would be after closing the app: only from what was written.
+        let copy = repository.appendBlock(to: page, type: .todo, text: "Copia")
+        copy.payload = block.payload
+        let saved = try #require(JSONSerialization.jsonObject(with: copy.payload) as? [String: Any])
+        #expect(Set(saved.keys).isSuperset(of: ["due", "remind", "minutes", "alarm", "repeat", "priority", "page", "lang", "toggle", "view", "table"]))
+        #expect(copy.dueDay?.string == "2030-01-02" && copy.reminderTime == ReminderTime(hour: 9, minute: 30) && copy.plannedMinutes == 45)
+        #expect(copy.isAlarm && copy.repeatRule == .weekdays && copy.priority == .high && copy.linkedPageID == page.uuid)
+        #expect(copy.codeLanguage == .swift && copy.isToggleHeading && copy.embedViewID == page.uuid && copy.table[0, 0] == "Celda")
+    }
+
+    /// An older version edits a to-do made on a newer one: what it doesn't know stays.
+    @Test func whatANewerVersionWroteSurvivesAnEdit() throws {
+        let page = repository.createPage(title: "Página")
+        let block = repository.appendBlock(to: page, type: .todo, text: "Tarea")
+        block.payload = Data(#"{"due":"2030-01-02","fromTheFuture":{"a":1}}"#.utf8)
+        #expect(block.dueDay?.string == "2030-01-02")
+        block.dueDay = DueDay(string: "2030-01-05")
+        #expect(block.dueDay?.string == "2030-01-05")
+        #expect(String(decoding: block.payload, as: UTF8.self).contains("fromTheFuture"))
+        block.dueDay = nil
+        #expect(block.dueDay == nil && String(decoding: block.payload, as: UTF8.self).contains("fromTheFuture"))
+        // One of ours only, taken away, leaves nothing behind.
+        let plain = repository.appendBlock(to: page, type: .todo, text: "Otra")
+        plain.dueDay = DueDay(string: "2030-01-02")
+        plain.dueDay = nil
+        #expect(plain.payload.isEmpty)
+    }
+
     @Test func insertsBlocksWhereAsked() {
         let a = repository.insertBlock(in: page, after: nil, text: "A")
         let c = repository.insertBlock(in: page, after: a, text: "C")

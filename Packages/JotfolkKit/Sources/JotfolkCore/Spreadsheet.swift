@@ -1031,9 +1031,8 @@ public final class SheetCalculator {
         return .range(rows.map { row in columns.map { column in value(sheet: index, CellAddress(column: column, row: row)) } })
     }
 
-    fileprivate var todayText: SheetValue {
-        .text(today.formatted(.iso8601.year().month().day()))
-    }
+    /// The day it is where they are: in the evening, somewhere else it's already tomorrow.
+    fileprivate var todayText: SheetValue { .text(DueDay(today).string) }
 }
 
 /// Reads a formula's tokens by precedence: comparison, then &, then + and -, then * and /,

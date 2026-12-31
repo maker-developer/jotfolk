@@ -36,14 +36,3 @@ extension ReminderTime {
         return Array(choices.prefix(3))
     }
 }
-
-extension Preferences.Account {
-    /// Whether the bell lists activity of this kind.
-    func showsInBell(_ kind: ActivityItem.Kind) -> Bool {
-        switch kind {
-        case .mention, .reply: bellMentions
-        case .comment: bellComments
-        case .assigned: bellAssignments
-        }
-    }
-}

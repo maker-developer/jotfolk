@@ -599,3 +599,33 @@ public enum SketchedShape: Hashable, Sendable {
         return [BoardPoint(-w, -h), BoardPoint(w, -h), BoardPoint(w, h), BoardPoint(-w, h)].map { (center + $0).rotated(by: angle, around: center) }
     }
 }
+
+extension Board {
+    /// What's on it, for an AI to read: a line for each thing, by its short id, with what it leads to.
+    public func outline(limit: Int = 120) -> String {
+        let refs = BlockRefs.refs(for: items.map(\.id)), things = items.filter { $0.kind != .arrow }
+        let arrows = Dictionary(grouping: items.filter { $0.kind == .arrow && $0.from != nil && $0.to != nil }, by: { $0.from! })
+        var lines = things.prefix(limit).map { item in
+            let words = item.text.components(separatedBy: .newlines).filter { !$0.isEmpty }.joined(separator: " / ")
+            let to = (arrows[item.id] ?? []).compactMap { $0.to.flatMap { refs[$0] } }
+            return "[\(refs[item.id] ?? "")] \(item.kind == .shape ? "" : "\(item.kind.rawValue): ")\(words)\(to.isEmpty ? "" : " → \(to.joined(separator: ", "))")"
+        }
+        if things.count > limit { lines.append("… and \(things.count - limit) more") }
+        return lines.joined(separator: "\n")
+    }
+}
+
+extension BoardItem {
+    /// The white around a photo, and what's left under it for its name.
+    public static let photoEdge = 7.0, photoName = 28.0
+
+    /// How tall a photo's print is under its picture.
+    public var photoFoot: Double { text.isEmpty ? Self.photoEdge : Self.photoName }
+
+    /// The print as tall as its picture asks for, as wide as it is and about the same middle.
+    public mutating func fitPhoto(aspect: Double) {
+        let middle = frame.center
+        frame.height = ((frame.width - Self.photoEdge * 2) / max(aspect, 0.1) + Self.photoEdge + photoFoot).rounded()
+        frame.y = (middle.y - frame.height / 2).rounded()
+    }
+}

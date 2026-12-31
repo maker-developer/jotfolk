@@ -129,7 +129,7 @@ struct SheetFormulaField: View {
             }
         ))
         .textFieldStyle(.plain)
-        .font(.system(size: 15).monospacedDigit())
+        .font(.system(size: Theme.Size.control).monospacedDigit())
         .foregroundStyle(Theme.ink)
         .autocorrectionDisabled()
         .focused($isFocused)

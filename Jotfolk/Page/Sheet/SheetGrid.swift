@@ -59,6 +59,8 @@ struct SheetGrid: View {
     var canEdit = true
     /// A picture of its first cells, that takes no touches (a sheet inside a page).
     var isStill = false
+    /// How much of its lower part is under the tools, and the keyboard: seen through them, not worked on.
+    var foot: CGFloat = 0
     @Binding var scale: CGFloat
     var onChart: (SheetChart) -> Void = { _ in }
     /// Told where the view is, in the sheet's own points.
@@ -118,7 +120,7 @@ struct SheetGrid: View {
             show(cell, layout)
         }
         // The keyboard coming up can cover the cell being written.
-        .onChange(of: viewport.height) { if model.isWriting { show(model.active, layout) } }
+        .onChange(of: viewport.height - foot) { if model.isWriting { show(model.active, layout) } }
         .onChange(of: model.index) { position.scrollTo(point: .zero) }
         .task(id: push) { await keepPushing() }
     }
@@ -135,7 +137,7 @@ struct SheetGrid: View {
     private func scroller(_ layout: SheetLayout) -> some View {
         ScrollView([.horizontal, .vertical]) {
             Color.clear
-                .frame(width: layout.width + SheetLayout.gutter + 60, height: layout.height + SheetLayout.header + 90)
+                .frame(width: layout.width + SheetLayout.gutter + 60, height: layout.height + SheetLayout.header + max(90, foot + Theme.Space.l))
                 .contentShape(.rect)
                 .gesture(SpatialTapGesture(coordinateSpace: .named(Self.space)).onEnded { tapped($0.location, layout) })
         }
@@ -207,7 +209,8 @@ struct SheetGrid: View {
 
     /// Scrolls just enough for the cell to show whole.
     private func show(_ cell: CellAddress, _ layout: SheetLayout) {
-        guard viewport.height > 0 else { return }
+        let height = viewport.height - foot
+        guard height > 0 else { return }
         let rect = layout.rect(SheetRange(cell))
         let left = layout.lefts[min(frozenColumns, layout.columns)], top = CGFloat(frozenRows) * layout.rowHeight
         var to = offset
@@ -215,7 +218,7 @@ struct SheetGrid: View {
             to.x = min(max(offset.x, rect.maxX + SheetLayout.gutter + 16 - viewport.width), rect.minX - left)
         }
         if cell.row >= frozenRows {
-            to.y = min(max(offset.y, rect.maxY + SheetLayout.header + 16 - viewport.height), rect.minY - top)
+            to.y = min(max(offset.y, rect.maxY + SheetLayout.header + 16 - height), rect.minY - top)
         }
         to = CGPoint(x: max(to.x, 0), y: max(to.y, 0))
         guard to != offset else { return }
@@ -296,7 +299,7 @@ struct SheetGrid: View {
                 let edge: CGFloat = 34
                 let next = CGVector(
                     dx: value.location.x > viewport.width - edge ? 1 : value.location.x < SheetLayout.gutter + edge && offset.x > 0 ? -1 : 0,
-                    dy: value.location.y > viewport.height - edge ? 1 : value.location.y < SheetLayout.header + edge && offset.y > 0 ? -1 : 0
+                    dy: value.location.y > viewport.height - foot - edge ? 1 : value.location.y < SheetLayout.header + edge && offset.y > 0 ? -1 : 0
                 )
                 if next != push { push = next }
             }
@@ -326,7 +329,7 @@ struct SheetGrid: View {
     private func keepPushing() async {
         while !Task.isCancelled, push != .zero, let drag {
             let layout = layout
-            position.scrollTo(point: CGPoint(x: min(max(offset.x + push.dx * 9, 0), layout.width), y: min(max(offset.y + push.dy * 9, 0), layout.height)))
+            position.scrollTo(point: CGPoint(x: min(max(offset.x + push.dx * 9, 0), layout.width), y: min(max(offset.y + push.dy * 9, 0), max(layout.height + SheetLayout.header + foot + 16 - viewport.height, 0))))
             follow(drag, layout)
             try? await Task.sleep(for: .milliseconds(16))
         }
@@ -477,7 +480,7 @@ struct SheetGrid: View {
                 case .bars:
                     let bar = CGRect(x: box.minX + 3, y: box.minY + 5 * scale, width: max((box.width - 6) * share, 2), height: box.height - 10 * scale)
                     // Paint pools a little where the brush stops.
-                    context.fill(Path(roundedRect: bar, cornerRadius: 5 * scale), with: .linearGradient(
+                    context.fill(Path(roundedRect: bar, cornerRadius: Theme.Radius.small * scale), with: .linearGradient(
                         Gradient(stops: [.init(color: rule.color.chart.opacity(0.18), location: 0), .init(color: rule.color.chart.opacity(0.30), location: 0.8), .init(color: rule.color.chart.opacity(0.48), location: 1)]),
                         startPoint: CGPoint(x: bar.minX, y: 0), endPoint: CGPoint(x: bar.maxX, y: 0)))
                 }
@@ -557,7 +560,7 @@ struct SheetGrid: View {
         for mention in mentions {
             let box = rect(mention.range)
             context.fill(Path(box), with: .color(mention.color.opacity(0.10)))
-            context.stroke(Path(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 3), with: .color(mention.color), style: StrokeStyle(lineWidth: 1.75, dash: [5, 3]))
+            context.stroke(Path(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), cornerRadius: Theme.Radius.mark), with: .color(mention.color), style: StrokeStyle(lineWidth: 1.75, dash: [5, 3]))
         }
         if let cut = model.cutRange {
             context.stroke(Path(rect(cut).insetBy(dx: 1, dy: 1)), with: .color(Theme.graphite), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
@@ -570,13 +573,13 @@ struct SheetGrid: View {
                 ? SheetRange(CellAddress(column: from.low.column, row: min(from.low.row, fillEnd.row)), CellAddress(column: from.high.column, row: max(from.high.row, fillEnd.row)))
                 : SheetRange(CellAddress(column: min(from.low.column, fillEnd.column), row: from.low.row), CellAddress(column: max(from.high.column, fillEnd.column), row: from.high.row))
             context.fill(Path(rect(whole)), with: .color(Theme.accent.opacity(0.07)))
-            context.stroke(Path(roundedRect: rect(whole), cornerRadius: 3), with: .color(Theme.accent), style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+            context.stroke(Path(roundedRect: rect(whole), cornerRadius: Theme.Radius.mark), with: .color(Theme.accent), style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
         }
-        context.stroke(Path(roundedRect: chosen, cornerRadius: 3), with: .color(Theme.accent), lineWidth: 2)
+        context.stroke(Path(roundedRect: chosen, cornerRadius: Theme.Radius.mark), with: .color(Theme.accent), lineWidth: 2)
     }
 
     private func font(_ cell: SheetCell) -> Font {
-        let font = Font.system(size: 14.5 * scale, weight: cell.bold ? .semibold : .regular).monospacedDigit()
+        let font = Font.system(size: Theme.Size.label * scale, weight: cell.bold ? .semibold : .regular).monospacedDigit()
         return cell.italic ? font.italic() : font
     }
 
@@ -596,7 +599,7 @@ struct SheetGrid: View {
         context.fill(Path(CGRect(x: 0, y: 0, width: gutter, height: size.height)), with: .color(Theme.paper))
         func label(_ context: GraphicsContext, _ text: String, _ box: CGRect, isOn: Bool, isWhole: Bool) {
             if isOn { context.fill(Path(box), with: .color(isWhole ? Theme.accent : Theme.accentTint.opacity(0.55))) }
-            context.draw(Text(verbatim: text).font(.system(size: 11.5, weight: isOn ? .bold : .medium, design: .rounded)).monospacedDigit()
+            context.draw(Text(verbatim: text).font(.system(size: Theme.Size.note, weight: isOn ? .bold : .medium, design: .rounded)).monospacedDigit()
                 .foregroundStyle(isWhole ? Theme.onAccent : isOn ? Theme.accent : Theme.graphite), at: CGPoint(x: box.midX, y: box.midY))
         }
         let wholeColumns = range.map { $0.low.row == 0 && $0.high.row == model.rowCount - 1 } ?? false

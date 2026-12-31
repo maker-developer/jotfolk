@@ -1,7 +1,7 @@
 import SwiftUI
 import JotfolkDesign
 
-/// The one layout of the empty screens (Home, Calendar, Projects and the conversations in
+/// The one layout of the empty screens (Calendar, Projects and the conversations in
 /// Jot's drawer): the picture, a heading, a line under it and, if there is one, a way to start.
 ///
 /// The picture's ground runs at the same height from the top of the window on every one of

@@ -7,7 +7,7 @@ import SwiftUI
 import UIKit
 
 // How everything on a drawing's board is painted: cut paper and gouache, like the app's faces.
-// The same code draws the board on screen, its picture on Home and the file it's shared as.
+// The same code draws the board on screen, its picture in Projects and the file it's shared as.
 
 extension BoardPoint {
     var cg: CGPoint { CGPoint(x: x, y: y) }
@@ -371,7 +371,16 @@ enum BoardPainter {
         context.addPath(sheet)
         context.setFillColor(BoardPaint.pair(0xFFFFFF, 0xEDEAE2).cgColor)
         context.fillPath()
-        let inside = rect.insetBy(dx: 7, dy: 7)
+        let edge = BoardItem.photoEdge
+        let inside = CGRect(x: edge, y: edge, width: rect.width - edge * 2, height: max(0, rect.height - edge - item.photoFoot))
+        if !item.text.isEmpty {
+            let style = NSMutableParagraphStyle()
+            style.alignment = .center
+            style.lineBreakMode = .byTruncatingTail
+            (item.text as NSString).draw(in: CGRect(x: 10, y: inside.maxY + 4, width: rect.width - 20, height: 20), withAttributes: [
+                .font: rounded(14, .semibold), .foregroundColor: UIColor(white: 0.2, alpha: 1), .paragraphStyle: style,
+            ])
+        }
         context.saveGState()
         context.addPath(CGPath(roundedRect: inside, cornerWidth: 4, cornerHeight: 4, transform: nil))
         context.clip()
@@ -620,7 +629,7 @@ extension UIEdgeInsets {
     var negated: UIEdgeInsets { UIEdgeInsets(top: -top, left: -left, bottom: -bottom, right: -right) }
 }
 
-/// A drawing seen small (Home, a page, its history): drawn once for each version of it.
+/// A drawing seen small (Projects, a page, its history): drawn once for each version of it.
 struct BoardThumbnail: View {
     let block: Block
     var fills = false

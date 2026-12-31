@@ -6,7 +6,7 @@ import UIKit
 
 /// The code itself: numbered lines that wrap under their own indentation, colored as they're
 /// written, with pieces that fold away.
-final class CodeTextView: UITextView, UITextViewDelegate, @preconcurrency NSLayoutManagerDelegate, @preconcurrency NSTextStorageDelegate {
+final class CodeTextView: UITextView, UITextViewDelegate, NSLayoutManagerDelegate, NSTextStorageDelegate {
     private let model: CodeModel
     private let storage = NSTextStorage()
     private let gutter = CodeGutter()
@@ -394,7 +394,7 @@ final class CodeTextView: UITextView, UITextViewDelegate, @preconcurrency NSLayo
 
     func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
         guard model.asks, range.length > 0 else { return nil }
-        let ask = UIAction(title: String(localized: "Assistant"), image: UIImage(systemName: "lightbulb")) { [weak self] _ in self?.model.openJot() }
+        let ask = UIAction(title: Crew.shared.jotName, image: UIImage(systemName: "lightbulb")) { [weak self] _ in self?.model.openJot() }
         return UIMenu(children: [ask] + suggestedActions)
     }
 
@@ -689,7 +689,7 @@ private final class CodeGutter: UIView {
             let pill = CGRect(x: min(end + 6, bounds.width - 34), y: y + code.lineHeight / 2 - 8, width: 28, height: 16)
             dots.append((line, pill))
             UIColor(Theme.accent).withAlphaComponent(0.14).setFill()
-            UIBezierPath(roundedRect: pill, cornerRadius: 8).fill()
+            UIBezierPath(roundedRect: pill, cornerRadius: Theme.Radius.control).fill()
             UIColor(Theme.accent).setFill()
             for step in -1...1 { UIBezierPath(ovalIn: CGRect(x: pill.midX + CGFloat(step) * 6 - 1.4, y: pill.midY - 1.4, width: 2.8, height: 2.8)).fill() }
         }

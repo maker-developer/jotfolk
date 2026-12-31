@@ -2,6 +2,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 import SwiftUI
+import SwiftData
 
 /// Rows as bars across days, from a start date to an end date. Touch and hold a bar, then
 /// drag it to move it; drag its right edge to change when it ends. Tap it to open the row.
@@ -152,7 +153,7 @@ struct DatabaseTimeline: View {
                     context.fill(line, with: .color(Theme.line.opacity(isWeekStart ? 0.9 : 0.4)))
                 }
                 if parts.day == 1 || index == 0 {
-                    let name = Text(day, format: .dateTime.month(scale == .quarter ? .abbreviated : .wide).year())
+                    let name = Text(day, format: .written.month(scale == .quarter ? .abbreviated : .wide).year())
                         .font(.jfLabel)
                         .foregroundStyle(Theme.ink2)
                     context.draw(name, at: CGPoint(x: x + 6, y: 12), anchor: .leading)
@@ -161,8 +162,8 @@ struct DatabaseTimeline: View {
                 if showsNumber {
                     let isToday = day == today
                     let label = scale == .week
-                        ? Text(day, format: .dateTime.weekday(.narrow).day())
-                        : Text(day, format: .dateTime.day())
+                        ? Text(day, format: .written.weekday(.narrow).day())
+                        : Text(day, format: .written.day())
                     context.draw(
                         label.font(.jfLabel.monospacedDigit()).foregroundStyle(isToday ? Theme.accent : Theme.graphite),
                         at: CGPoint(x: scale == .week ? x + dayWidth / 2 : x + 4, y: 31),
@@ -198,9 +199,9 @@ struct DatabaseTimeline: View {
         let isDragging = drag?.row == row.uuid
         return HStack(spacing: Theme.Space.xs) {
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: Theme.Radius.tag)
+                RoundedRectangle(cornerRadius: Theme.Radius.small)
                     .fill(option?.color.fill ?? Theme.paper)
-                RoundedRectangle(cornerRadius: Theme.Radius.tag)
+                RoundedRectangle(cornerRadius: Theme.Radius.small)
                     .strokeBorder(isDragging ? Theme.accent : Theme.line, lineWidth: isDragging ? 1.5 : 1)
                 if titleInside {
                     title(row, color: option?.color.text ?? Theme.ink)
@@ -215,7 +216,7 @@ struct DatabaseTimeline: View {
             .gesture(moveGesture(row, span: span, dayWidth: dayWidth, start: start, end: end))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(row.displayTitle))
-            .accessibilityValue(Text(shown.start, format: .dateTime.day().month()) + Text(verbatim: " – ") + Text(shown.end, format: .dateTime.day().month()))
+            .accessibilityValue(Text(verbatim: shown.start.formatted(.written.day().month()) + " – " + shown.end.formatted(.written.day().month())))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onOpen(row) }
             if !titleInside {

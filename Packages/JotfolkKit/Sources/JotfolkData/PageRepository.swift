@@ -38,16 +38,6 @@ public struct PageRepository {
         return ((try? context.fetch(descriptor)) ?? []).filter { $0.kind != .row }
     }
 
-    /// The most recently edited pages.
-    public func recentPages(limit: Int = 8) -> [Page] {
-        let descriptor = FetchDescriptor<Page>(
-            predicate: #Predicate { $0.trashedAt == nil },
-            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
-        )
-        let pages = ((try? context.fetch(descriptor)) ?? []).filter { $0.kind != .row }
-        return Array(pages.prefix(limit))
-    }
-
     /// Pages moved to the trash directly (not those that went with a trashed ancestor), newest first.
     public func trashedRoots() -> [Page] {
         let descriptor = FetchDescriptor<Page>(predicate: #Predicate { $0.trashedAt != nil })
@@ -201,10 +191,24 @@ public struct PageRepository {
         if blocks.count == 1, blocks[0].type == .sheet {
             return blocks[0].plainText.isEmpty && blocks[0].workbook.sheets.allSatisfy { $0.cells.isEmpty && $0.charts.isEmpty }
         }
+        // A new document or presentation, with nothing written yet.
+        if page.icon == Self.paperIcon, page.paperBlock != nil {
+            return blocks.allSatisfy { $0.type == .paper || ($0.type.hasText && $0.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+        }
+        if page.icon == Self.deckIcon, page.deckBlock != nil {
+            let slides = blocks.filter { $0.type == .slide }
+            return slides.count <= 1 && slides.allSatisfy { $0.slide.items.allSatisfy(\.isEmpty) && $0.slide.notes.isEmpty && ($0.canvas?.drawing.isEmpty ?? true) }
+        }
+        // Or a meeting nobody recorded.
+        if page.icon == Self.meetingIcon, let block = page.meetingBlock, block.meeting.isNew, block.asset == nil {
+            return blocks.allSatisfy { $0.type == .meeting || ($0.type == .paragraph && $0.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+        }
         // And so is a new drawing with nothing on it.
         if page.icon == "pen-nib", blocks.count == 1, blocks[0].type == .canvas, let canvas = blocks[0].canvas {
             return canvas.drawing.isEmpty && blocks[0].board.items.isEmpty
         }
+        // Or a new list with nothing in it.
+        if page.icon == "list-todo" { return blocks.allSatisfy { $0.type == .todo && $0.checklistItem.isBlank } }
         guard page.icon == nil else { return false }
         return blocks.count <= 1 && blocks.allSatisfy {
             $0.type == .paragraph && $0.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

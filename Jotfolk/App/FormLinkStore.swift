@@ -13,7 +13,9 @@ final class FormLinkStore {
     private(set) var links: [UUID: FormLink] = [:]
 
     @ObservationIgnored private let container: ModelContainer
-    @ObservationIgnored private var loadedAt: Date?
+    private var loadedAt: Date?
+    /// Whether the server has said which there are.
+    var isLoaded: Bool { loadedAt != nil }
     @ObservationIgnored private var isImporting = false
 
     init(container: ModelContainer) {

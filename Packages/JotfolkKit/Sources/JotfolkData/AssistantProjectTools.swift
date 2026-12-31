@@ -6,8 +6,6 @@ import JotfolkCore
 // reads the project's map instead of every file.
 
 extension AssistantTools {
-    static let projectTools: Set<String> = ["project_tree", "read_file", "write_file"]
-
     nonisolated static let projectDeclarations: [JSONValue] = [
         [
             "name": "project_tree",
@@ -26,24 +24,28 @@ extension AssistantTools {
                 "type": "object",
                 "properties": [
                     "project": ["type": "string", "description": "Project page id; omit for this job's project or the open page's."],
-                    "path": ["type": "string", "description": "The file's path in the project, like Views/ContentView.swift."],
-                    "from_line": ["type": "integer", "description": "First line to read (1-based)."],
-                    "to_line": ["type": "integer", "description": "Last line to read."],
+                    "path": ["type": "string", "description": "Like Views/ContentView.swift."],
+                    "from_line": ["type": "integer", "description": "From 1."],
+                    "to_line": ["type": "integer"],
                 ],
                 "required": ["path"],
             ],
         ],
         [
             "name": "write_file",
-            "description": "Writes a file of a code project, whole: creates it (with any folders its path needs) or rewrites it in place. Give the complete file every time, never a fragment or a placeholder. Returns the app's check of the code. The person can undo it from its card.",
+            "description": "Writes a file of a code project, whole: creates it, with the folders its path needs, or rewrites it in place. Never a placeholder. A long one (over 150 lines) goes in pieces, in order: each after the first with append true, and all but the last with more true. A picture file (img/hero.jpg) is made with image or draw instead of content.",
             "parameters": [
                 "type": "object",
                 "properties": [
-                    "project": ["type": "string", "description": "Project page id; omit for this job's project or the open page's. An empty page works: write_file makes it a project."],
-                    "path": ["type": "string", "description": "The file's path, like Sources/Model.swift or README.md."],
-                    "content": ["type": "string", "description": "The whole file. Markdown files become formatted blocks; code stays as written."],
+                    "project": ["type": "string", "description": "Project page id; omit for this job's project or the open page's. An empty page becomes one."],
+                    "path": ["type": "string", "description": "Like Sources/Model.swift or README.md."],
+                    "content": ["type": "string", "description": "The whole file."],
+                    "append": ["type": "boolean", "description": "Adds to its end instead of replacing it."],
+                    "more": ["type": "boolean", "description": "More pieces of it to come."],
+                    "image": imageField,
+                    "draw": drawField,
                 ],
-                "required": ["path", "content"],
+                "required": ["path"],
             ],
         ],
     ]
@@ -66,7 +68,7 @@ extension AssistantTools {
     }
 
     /// The file a write_file call targets, when it exists already.
-    func existingFile(_ args: JSONValue) -> Page? {
+    public func existingFile(_ args: JSONValue) -> Page? {
         guard let root = resolveProject(args), let path = args["path"]?.stringValue else { return nil }
         return repository.page(atPath: path, in: root)
     }
@@ -133,11 +135,22 @@ extension AssistantTools {
     }
 
     func writeFile(_ args: JSONValue) -> Outcome {
+        var outcome = writePiece(args)
+        // Half a file can have every bracket closed: it isn't done until its last piece.
+        if args["more"]?.boolValue == true, case .object(var response) = outcome.response, response["error"] == nil {
+            response["check"] = ["complete": false, "verdict": "One piece of more: write the next one with append true."]
+            outcome.response = .object(response)
+        }
+        return outcome
+    }
+
+    private func writePiece(_ args: JSONValue) -> Outcome {
         guard let root = resolveProject(args) else { return noProject }
         let path = args["path"]?.stringValue ?? ""
         guard let parts = ProjectPath.components(path), !parts.isEmpty else {
             return Outcome(response: ["error": .string("“\(path)” isn't a path inside the project. Write it like Sources/App.swift.")])
         }
+        if args["image"] != nil { return writePicture(args, at: path, parts: parts, in: root) }
         let content = Self.unfenced(args["content"]?.stringValue ?? "")
         guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parts.last?.hasPrefix(".") == true else {
             return Outcome(response: ["error": "Give the whole file in content."])
@@ -145,8 +158,13 @@ extension AssistantTools {
         if let refusal = looseFileRefusal(args, root: root, parts: parts) {
             return Outcome(response: ["error": .string(refusal)])
         }
-        // A file that exists is rewritten in place, as one edit with Undo.
+        // A file that exists is rewritten in place, as one edit with Undo; or gets its next piece.
         if let page = repository.page(atPath: path, in: root), repository.liveChildrenCount(page) == 0 {
+            var content = content
+            if args["append"]?.boolValue == true {
+                let before = repository.text(ofFile: page)
+                content = before + (before.isEmpty || before.hasSuffix("\n") ? "" : "\n") + content
+            }
             var edited = editing(["page": .string(page.uuid.uuidString)]) { page in
                 repository.setText(ofFile: page, content)
                 return ["path": .string(path), "lines": .number(Double(ProjectIndex.lineCount(content)))]
@@ -171,9 +189,30 @@ extension AssistantTools {
                 "path": .string(path),
                 "lines": .number(Double(ProjectIndex.lineCount(content))),
                 "check": Self.fileCheck(made.page, repository: repository).response,
-            ], change: change)
+            ], change: change, written: Self.worded(made.page.orderedBlocks))
         } catch {
             return Outcome(response: ["error": .string(error.localizedDescription)])
+        }
+    }
+
+    /// A picture as a file of the project, new or in the place of the one there was.
+    private func writePicture(_ args: JSONValue, at path: String, parts: [String], in root: Page) -> Outcome {
+        trying {
+            guard let data = picture(args["image"]) else { throw ToolFailure("There's no such picture on this device. Say in draw what it should show.") }
+            guard FileType(fileName: parts.last ?? "")?.kind == .image, !path.lowercased().hasSuffix(".svg") else { throw ToolFailure("A picture's path ends in .jpg or .png.") }
+            if let refusal = looseFileRefusal(args, root: root, parts: parts) { throw ToolFailure(refusal) }
+            let size = Self.size(of: data), about: [String: JSONValue] = ["path": .string(path), "size": .string("\(Int(size.width))×\(Int(size.height))")]
+            if let page = repository.page(atPath: path, in: root), repository.liveChildrenCount(page) == 0 {
+                return editing(["page": .string(page.uuid.uuidString)]) { page in
+                    for block in page.orderedBlocks { repository.deleteBlock(block) }
+                    repository.insertImage(in: page, after: nil, data: data, filename: page.title)
+                    return about
+                }
+            }
+            let made = try repository.writeImage(at: path, data: data, in: root)
+            return Outcome(response: .object(about.merging(["created_page_id": .string(made.page.uuid.uuidString)]) { $1 }), change: AssistantChange(
+                kind: .createdPage, pageID: made.page.uuid, pageTitle: made.page.title, detail: "1", createdPageIDs: made.created.map(\.uuid)
+            ))
         }
     }
 

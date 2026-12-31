@@ -27,6 +27,21 @@ struct AccountActivity: Equatable {
 
     static let empty = AccountActivity(days: [], todayIndex: 0, start: .now, weeks: 0, streak: 0, pages: 0, doneThisMonth: 0)
 
+    /// The day at a place in the map.
+    func date(of index: Int) -> Date { Calendar.current.date(byAdding: .day, value: index, to: start) ?? start }
+
+    /// The pages last written in on a day, the most first.
+    @MainActor
+    func pages(on index: Int, in context: ModelContext) -> [String] {
+        let from = date(of: index), to = date(of: index + 1)
+        let blocks = (try? context.fetch(FetchDescriptor<Block>(predicate: #Predicate {
+            ($0.updatedAt >= from && $0.updatedAt < to) || ($0.createdAt >= from && $0.createdAt < to)
+        }))) ?? []
+        var counts: [String: Int] = [:]
+        for block in blocks { if let page = block.page, page.trashedAt == nil { counts[page.displayTitle, default: 0] += 1 } }
+        return counts.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map(\.key)
+    }
+
     var activeDays: Int { days.prefix(todayIndex + 1).filter { $0 > 0 }.count }
 
     @MainActor
@@ -99,6 +114,9 @@ struct ActivityMap: View {
     var color: Color = Theme.accent
     /// A day with nothing written.
     var blank: Color = Theme.line
+    /// The day looked at, and what a touch on a day does.
+    var picked: Int?
+    var pick: ((Int) -> Void)?
 
     @State private var reveal: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -136,7 +154,16 @@ struct ActivityMap: View {
                 let ring = Self.rect(activity.todayIndex, cell: cell).insetBy(dx: -1.5, dy: -1.5)
                 context.stroke(Path(roundedRect: ring, cornerRadius: cell * 0.5, style: .continuous),
                                with: .color(color), lineWidth: 1.2)
+                if let picked, activity.days.indices.contains(picked) {
+                    let ring = Self.rect(picked, cell: cell).insetBy(dx: -1.5, dy: -1.5)
+                    context.stroke(Path(roundedRect: ring, cornerRadius: cell * 0.5, style: .continuous), with: .color(color), lineWidth: 2.2)
+                }
             }
+            .contentShape(.rect)
+            .gesture(SpatialTapGesture().onEnded { tap in
+                let step = cell + Self.gap
+                pick?(Int((tap.location.x - Self.edge) / step) * 7 + min(6, max(0, Int((tap.location.y - Self.edge) / step))))
+            }, including: pick == nil ? .none : .all)
             .mask(alignment: .leading) {
                 // Starts well to the left so its soft edge never dims the first week.
                 Rectangle()
@@ -151,7 +178,7 @@ struct ActivityMap: View {
             if reduceMotion {
                 reveal = 1
             } else {
-                withAnimation(.easeOut(duration: 0.9).delay(0.15)) { reveal = 1 }
+                withAnimation(Theme.Motion.gentle.delay(0.15)) { reveal = 1 }
             }
         }
         .accessibilityElement()
@@ -163,26 +190,6 @@ struct ActivityMap: View {
         let column = index / 7
         let row = index % 7
         return CGRect(x: CGFloat(column) * (cell + gap), y: CGFloat(row) * (cell + gap), width: cell, height: cell)
-    }
-}
-
-/// "Less ◦ ◦ ◦ ◦ More", under the map.
-struct ActivityLegend: View {
-    var body: some View {
-        HStack(spacing: Theme.Space.xs) {
-            Text("Less")
-            HStack(spacing: 3) {
-                ForEach([0.24, 0.44, 0.66, 0.9], id: \.self) { opacity in
-                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                        .fill(Theme.accent.opacity(opacity))
-                        .frame(width: 9, height: 9)
-                }
-            }
-            Text("More")
-        }
-        .font(.caption2)
-        .foregroundStyle(Theme.graphite)
-        .accessibilityHidden(true)
     }
 }
 
@@ -213,41 +220,65 @@ struct ActivityNumber: View {
 
 // MARK: - Section
 
-/// "Your Activity": the map, its legend, and the streak, the pages and the tasks done this month.
+/// What they've been writing: the map, where a day says what it held when it's touched, and the
+/// streak, the pages and the tasks done this month.
 struct AccountActivitySection: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.calendar) private var calendar
     @State private var activity = AccountActivity.empty
     /// The numbers start at zero and count up once the map is read.
     @State private var shown = AccountActivity.empty
+    @State private var picked: Int?
+    @State private var said = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text("Your Activity")
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
             if activity.weeks > 0 {
-                ActivityMap(activity: activity)
-                HStack {
-                    Text(activity.start, format: .dateTime.month(.abbreviated))
-                    Spacer()
-                    ActivityLegend()
-                }
-                .font(.caption2)
-                .foregroundStyle(Theme.graphite)
+                ActivityMap(activity: activity, picked: picked, pick: pick)
+                Text(verbatim: said)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.graphite)
+                    .lineLimit(1)
+                    .contentTransition(.opacity)
+                    .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
             }
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 ActivityNumber(value: shown.streak, label: shown.streak == 1 ? Text("day in a row") : Text("days in a row"))
                 ActivityNumber(value: shown.pages, label: shown.pages == 1 ? Text("page") : Text("pages"))
-                ActivityNumber(value: shown.doneThisMonth, label: shown.doneThisMonth == 1 ? Text("task done this month") : Text("tasks done this month"))
+                ActivityNumber(value: shown.doneThisMonth, label: shown.doneThisMonth == 1 ? Text("task this month") : Text("tasks this month"))
             }
             .padding(.top, Theme.Space.xs)
         }
+        .jfFeedback(.jfSelect, trigger: picked)
         .task {
             activity = AccountActivity.read(in: modelContext, calendar: calendar)
+            if picked == nil { said = since }
             try? await Task.sleep(for: .milliseconds(350))
-            withAnimation(.snappy(duration: 0.6)) { shown = activity }
+            withAnimation(Theme.Motion.gentle) { shown = activity }
+        }
+    }
+
+    private var since: String {
+        String(localized: "Since \(activity.start.formatted(.written.month(.wide)))")
+    }
+
+    /// Touching a day says what was written on it; touching it again lets it go.
+    private func pick(_ day: Int) {
+        guard activity.days.indices.contains(day), day <= activity.todayIndex else { return }
+        withAnimation(Theme.Motion.quick) {
+            guard picked != day else {
+                picked = nil
+                said = since
+                return
+            }
+            picked = day
+            let date = activity.date(of: day).formatted(.written.day().month(.abbreviated))
+            let pages = activity.pages(on: day, in: modelContext)
+            said = switch pages.count {
+            case 0: String(localized: "\(date) · nothing written")
+            case 1, 2: "\(date) · \(pages.formatted(.list(type: .and)))"
+            default: String(localized: "\(date) · \(pages[0]) and \(pages.count - 1) more")
+            }
         }
     }
 }

@@ -60,12 +60,22 @@ public enum BlockType: String, CaseIterable, Codable, Sendable {
     /// A spreadsheet, like Excel or Numbers: sheets of cells with formulas. Its workbook
     /// lives in the payload. A page that holds only one is a spreadsheet page.
     case sheet
+    /// How a document's paper is set up (`PaperSetup`), first in its page: with it, the page is a
+    /// document like Word's, and the blocks after it are its paragraphs.
+    case paper
+    /// How a presentation is set up (`DeckSetup`), first in its page: the `.slide` blocks after it
+    /// are its slides, in order.
+    case deck
+    case slide
+    /// A meeting or a class: its recording is the block's file, and what was said (`Meeting`) lives in
+    /// the payload.
+    case meeting
 
     /// Whether the block holds editable text.
     public var hasText: Bool {
         switch self {
         case .divider, .canvas, .image, .pdf, .pageLink, .databaseEmbed, .table,
-             .equation, .bookmark, .file, .audio, .tableOfContents, .columns, .columnBreak, .sheet: false
+             .equation, .bookmark, .file, .audio, .tableOfContents, .columns, .columnBreak, .sheet, .paper, .deck, .slide, .meeting: false
         default: true
         }
     }
@@ -103,7 +113,7 @@ public enum PropertyType: String, CaseIterable, Codable, Sendable {
     }
 }
 
-/// The fixed groups every status option belongs to, so boards and widgets know what is done.
+/// The fixed groups every status option belongs to, so boards and folders know what is done.
 public enum StatusGroup: String, CaseIterable, Codable, Sendable {
     case toDo
     case inProgress

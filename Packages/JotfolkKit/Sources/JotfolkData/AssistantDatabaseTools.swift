@@ -7,7 +7,7 @@ import JotfolkCore
 // changes in an answer gets one card, whose Undo puts all of it back.
 
 extension AssistantTools {
-    static let databaseTools: Set<String> = ["create_database", "add_rows", "update_rows", "add_property"]
+    static let databaseTools: Set<String> = ["create_database", "add_rows", "update_rows", "add_property", "set_view", "delete_rows", "rename_property"]
 
     // MARK: Reading
 
@@ -23,7 +23,8 @@ extension AssistantTools {
             if !options.isEmpty { line += ": " + options.joined(separator: " | ") }
             return line + ")"
         }
-        var lines = ["Properties: " + (["Name (title)"] + schema).joined(separator: ", ")]
+        var lines = ["Properties: " + (["\(databaseNames.title) (title)"] + schema).joined(separator: ", ")]
+        lines.append("Views: " + database.orderedViews.map { viewLine($0, in: database) }.joined(separator: " · "))
         let rows = database.liveRows
         let refs = BlockRefs.refs(for: rows.map(\.uuid))
         for row in rows.prefix(limit) {
@@ -36,7 +37,25 @@ extension AssistantTools {
         }
         if rows.isEmpty { lines.append("(no rows yet)") }
         if rows.count > limit { lines.append("… and \(rows.count - limit) more rows.") }
+        let sums = properties.compactMap { sumLine($0, of: rows) }
+        if !sums.isEmpty { lines.append("Exact, over all \(rows.count) rows: " + sums.joined(separator: " · ")) }
         return lines.joined(separator: "\n")
+    }
+
+    /// A column's sum and average, so nobody adds up by heart or copies an old total.
+    private func sumLine(_ property: PropertyDefinition, of rows: [Page]) -> String? {
+        guard [.number, .formula, .rollup].contains(property.type) else { return nil }
+        let numbers = rows.compactMap { row -> Double? in
+            let value = repository.value(of: property, in: row)
+            guard property.type != .number else { return value.number }
+            if case .number(let number)? = value.result { return number }
+            return nil
+        }.filter(\.isFinite)
+        guard numbers.count > 1 else { return nil }
+        func plain(_ number: Double) -> String { number.formatted(.number.grouping(.never).precision(.fractionLength(0...4)).locale(Locale(identifier: "en_US_POSIX"))) }
+        let sum = numbers.reduce(0, +)
+        let some = numbers.count < rows.count ? ", \(numbers.count) with a value" : ""
+        return "\(property.name) sum \(plain(sum)), average \(plain(sum / Double(numbers.count)))\(some)"
     }
 
     /// A value as the model writes it: days as yyyy-MM-dd.
@@ -91,7 +110,7 @@ extension AssistantTools {
         guard !title.isEmpty else { return Outcome(response: ["error": "A title is needed."]) }
         var host: Page?
         if let reference = args["in_page"]?.stringValue, !reference.isEmpty {
-            guard let page = findPage(reference) ?? (reference.lowercased() == "open" ? openPage : nil), page.kind != .database else {
+            guard let page = databaseHost(reference), page.kind != .database else {
                 return Outcome(response: ["error": "No page matches in_page. Create the page first with create_page, then pass its id."])
             }
             host = page
@@ -115,31 +134,31 @@ extension AssistantTools {
         repository.rename(page, to: title)
         guard let database = page.database else { return Outcome(response: ["error": "The database couldn't be made."]) }
 
-        // Its own Status and Date take the first status and date asked for; the rest are added.
+        // It has what was asked for, in that order. The Status and Date a new one comes with are
+        // only for when nothing was.
         var warnings: [String] = []
-        var claimed = Set<UUID>()
+        var asked: [(name: String, type: PropertyType, options: [String])] = []
         for spec in (args["properties"]?.arrayValue ?? []).prefix(20) {
             let name = (spec["name"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty, let type = JotCell.propertyType(spec["type"]?.stringValue ?? "text") else {
                 warnings.append("Skipped a property without a name or with a type that can't be made.")
                 continue
             }
-            let options = (spec["options"]?.arrayValue ?? []).compactMap(\.stringValue)
-            if type == .status || type == .date,
-               let existing = database.orderedProperties.first(where: { $0.type == type && !claimed.contains($0.uuid) }) {
-                claimed.insert(existing.uuid)
-                if existing.name != name { repository.renameProperty(existing, to: name) }
-                if type == .status { setStatusOptions(options, of: existing) }
-                continue
-            }
-            guard !database.orderedProperties.contains(where: { Self.fold($0.name) == Self.fold(name) }) else { continue }
+            // The column of the names is already there: it's the rows' titles.
+            guard !(type == .text && isTitleColumn(name)), !asked.contains(where: { Self.fold($0.name) == Self.fold(name) }) else { continue }
+            asked.append((name, type, (spec["options"]?.arrayValue ?? []).compactMap(\.stringValue)))
+        }
+        if args["properties"]?.arrayValue?.isEmpty == false { repository.clearProperties(of: database) }
+        for (name, type, options) in asked {
             let property = repository.addProperty(name, type: type, to: database, names: databaseNames)
-            claimed.insert(property.uuid)
-            // People come from who is in the page, never from names alone.
-            if type != .person {
+            if type == .status {
+                setStatusOptions(options, of: property)
+            } else if type != .person {
+                // People come from who is in the page, never from names alone.
                 for option in options.prefix(30) { repository.addOption(option, to: property) }
             }
         }
+        repository.settleBoards(of: database)
         var edit = DatabaseEdit()
         warnings += addRows(args["rows"]?.arrayValue ?? [], to: database, edit: &edit)
         let change = AssistantChange(
@@ -161,6 +180,16 @@ extension AssistantTools {
         }
         if !warnings.isEmpty { response["warnings"] = .array(warnings.prefix(10).map(JSONValue.string)) }
         return Outcome(response: .object(response), change: change)
+    }
+
+    /// Whether a name is that of the column with the rows' titles.
+    private func isTitleColumn(_ name: String) -> Bool {
+        ["name", "title", "nombre", "titulo", Self.fold(databaseNames.title)].contains(Self.fold(name))
+    }
+
+    /// The page a new database is to be shown in, by id, title or as "open".
+    func databaseHost(_ reference: String) -> Page? {
+        findPage(reference) ?? (reference.lowercased() == "open" ? openPage : nil)
     }
 
     /// A new status keeps its three groups: the names asked for take the places of the
@@ -186,7 +215,8 @@ extension AssistantTools {
         }
         let specs = args["rows"]?.arrayValue ?? []
         guard !specs.isEmpty else { return Outcome(response: ["error": "No rows to add."]) }
-        return changingDatabase(page) { edit in
+        let known = Set(database.liveRows.map(\.uuid))
+        var outcome = changingDatabase(page) { edit in
             let warnings = addRows(specs, to: database, edit: &edit)
             return [
                 "added": .number(Double(min(specs.count, 100))),
@@ -194,6 +224,8 @@ extension AssistantTools {
                 "warnings": .array(warnings.prefix(10).map(JSONValue.string)),
             ]
         }
+        outcome.touched = database.liveRows.map(\.uuid).filter { !known.contains($0) }
+        return outcome
     }
 
     func updateRows(_ args: JSONValue) -> Outcome {
@@ -216,7 +248,7 @@ extension AssistantTools {
         guard missing.isEmpty else {
             return Outcome(response: ["error": .string("Rows not found: \(missing.prefix(10).joined(separator: ", ")). Nothing was changed; use the ids in brackets from read_page.")])
         }
-        return changingDatabase(page) { edit in
+        var outcome = changingDatabase(page) { edit in
             var warnings: [String] = []
             for (row, spec) in targets {
                 remember(row, in: database, edit: &edit)
@@ -232,6 +264,8 @@ extension AssistantTools {
                 "warnings": .array(warnings.prefix(10).map(JSONValue.string)),
             ]
         }
+        outcome.touched = targets.map(\.0.uuid)
+        return outcome
     }
 
     func addPropertyTool(_ args: JSONValue) -> Outcome {
@@ -252,6 +286,46 @@ extension AssistantTools {
             }
             edit.addedProperties.append(property.uuid)
             return ["added_property": .string(name)]
+        }
+    }
+
+    /// Moves rows to the Trash, where they can be restored.
+    func deleteRows(_ args: JSONValue) -> Outcome {
+        guard let page = findDatabase(args["database"]?.stringValue), let database = page.database else {
+            return Outcome(response: ["error": "No database matches. Pass its id or title (read_page shows databases)."])
+        }
+        let references = pageList(args["rows"])
+        let rows = references.map { ($0, findRow($0, in: database)) }
+        let missing = rows.filter { $0.1 == nil }.map(\.0)
+        guard !rows.isEmpty, missing.isEmpty else {
+            return Outcome(response: ["error": .string("Rows not found: \(missing.prefix(10).joined(separator: ", ")). Nothing was removed; use the ids in brackets from read_page.")])
+        }
+        return changingDatabase(page) { edit in
+            for row in rows.compactMap(\.1) where row.trashedAt == nil {
+                repository.deleteRow(row)
+                edit.trashedRows = (edit.trashedRows ?? []) + [row.uuid]
+            }
+            return ["trashed": .number(Double(rows.count)), "rows_now": .number(Double(database.liveRows.count))]
+        }
+    }
+
+    func renamePropertyTool(_ args: JSONValue) -> Outcome {
+        guard let page = findDatabase(args["database"]?.stringValue), let database = page.database else {
+            return Outcome(response: ["error": "No database matches. Pass its id or title (read_page shows databases)."])
+        }
+        let old = args["name"]?.stringValue ?? "", new = (args["new_name"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let property = database.orderedProperties.first(where: { Self.fold($0.name) == Self.fold(old) }) else {
+            return Outcome(response: ["error": .string("No property is called “\(old)”.")])
+        }
+        guard !new.isEmpty, !database.orderedProperties.contains(where: { $0.uuid != property.uuid && Self.fold($0.name) == Self.fold(new) }) else {
+            return Outcome(response: ["error": "Give a new name that no other property has."])
+        }
+        return changingDatabase(page) { edit in
+            var renamed = edit.renamed ?? [:]
+            if renamed[property.uuid] == nil { renamed[property.uuid] = property.name }
+            edit.renamed = renamed
+            repository.renameProperty(property, to: new)
+            return ["renamed": .string(new)]
         }
     }
 
@@ -277,6 +351,7 @@ extension AssistantTools {
             let row = repository.addRow(to: database, title: title)
             edit.addedRows.append(row.uuid)
             warnings += setValues(spec["values"], of: row, in: database, edit: &edit)
+            if let data = picture(spec["image"]) { repository.setCover(row, imageData: data) }
         }
         return warnings
     }
@@ -287,6 +362,10 @@ extension AssistantTools {
         var warnings: [String] = []
         for (name, written) in values?.objectValue ?? [:] {
             guard let property = database.orderedProperties.first(where: { Self.fold($0.name) == Self.fold(name) }) else {
+                if isTitleColumn(name) {
+                    if row.title.isEmpty, let title = written.stringValue { row.title = title }
+                    continue
+                }
                 warnings.append("No property “\(name)”: add it with add_property first.")
                 continue
             }
@@ -342,7 +421,7 @@ extension AssistantTools {
     }
 
     /// A row by its short id, else by its title.
-    private func findRow(_ reference: String, in database: Database) -> Page? {
+    func findRow(_ reference: String, in database: Database) -> Page? {
         let rows = database.liveRows
         let trimmed = reference.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -352,6 +431,166 @@ extension AssistantTools {
         return BlockRefs.match(trimmed, in: rows.map(\.uuid)).flatMap { id in rows.first { $0.uuid == id } }
     }
 
+    // MARK: Views
+
+    /// A view in a few words: "By date (calendar, 1 filter, sorted by Date)".
+    func viewLine(_ view: ViewDefinition, in database: Database) -> String {
+        func name(_ id: UUID) -> String? { id == DatabaseField.title ? databaseNames.title : database.property(id)?.name }
+        let config = view.settings
+        var parts = [view.type.rawValue]
+        if config.filterCount > 0 { parts.append("\(config.filterCount) filter\(config.filterCount == 1 ? "" : "s")") }
+        let sorts = config.sorts.compactMap { sort in name(sort.property).map { sort.ascending ? $0 : $0 + " descending" } }
+        if !sorts.isEmpty { parts.append("sorted by " + sorts.joined(separator: ", ")) }
+        if [.board, .table, .list, .chart].contains(view.type), let group = config.groupBy.flatMap(name) { parts.append("grouped by " + group) }
+        return "\(view.name) (\(parts.joined(separator: ", ")))"
+    }
+
+    /// Changes how a view shows its rows, or adds a view. Everything is read before anything
+    /// changes, so a wrong name leaves the view as it was.
+    func setView(_ args: JSONValue) -> Outcome {
+        guard let page = findDatabase(args["database"]?.stringValue), let database = page.database else {
+            return Outcome(response: ["error": "No database matches. Pass its id or title (read_page shows databases)."])
+        }
+        return trying {
+            let type = try viewType(args["type"]?.stringValue)
+            let name = (args["new"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let existing = name.isEmpty ? try findView(args["view"]?.stringValue, in: database) : nil
+            if !name.isEmpty, database.orderedViews.contains(where: { Self.fold($0.name) == Self.fold(name) }) {
+                throw ToolFailure("There is already a view called “\(name)”: change it by passing it as view.")
+            }
+            let filters = try args["filters"]?.arrayValue.map { try $0.map { try viewFilter($0, in: database) } }
+            let sorts = try args["sorts"]?.arrayValue.map { try $0.map { try viewSort($0, in: database) } }
+            let group = args["group"]?.stringValue
+            let finalType = type ?? existing?.type ?? .table
+            let grouping = try group.flatMap { $0.isEmpty ? nil : try groupProperty($0, for: finalType, in: database) }
+            guard existing == nil || type != nil || filters != nil || sorts != nil || group != nil else {
+                throw ToolFailure("Nothing to change: give type, filters, sorts or group.")
+            }
+
+            var memory = ChangeMemory(action: existing == nil ? .newView : .view)
+            let view = existing ?? repository.addView(name, type: finalType, to: database)
+            memory.view = existing.map { .init(id: $0.uuid, type: $0.typeRaw, config: $0.config) } ?? .init(id: view.uuid)
+            if view.type != finalType { view.type = finalType }
+            var config = view.settings
+            if let filters {
+                config.filters = filters
+                config.filterGroups = nil
+            }
+            if let sorts { config.sorts = sorts }
+            if group != nil { config.groupBy = grouping?.uuid }
+            // A board or a chart is nothing without its groups.
+            if finalType == .board || finalType == .chart,
+               config.groupBy.flatMap(database.property).map({ Self.canGroup($0.type, in: finalType) }) != true {
+                config.groupBy = database.orderedProperties.first { $0.type == .status || $0.type == .select }?.uuid
+            }
+            repository.setSettings(config, of: view)
+            let change = AssistantChange(kind: .arrangedPages, pageID: page.uuid, pageTitle: page.title, detail: view.name, memory: memory)
+            return Outcome(response: [
+                "view": .string(viewLine(view, in: database)),
+                "views": .array(database.orderedViews.map { .string($0.name) }),
+                "rows_shown": .number(Double(repository.rows(of: database, in: view).count)),
+            ], change: change)
+        }
+    }
+
+    /// The kinds of view Jot can make; a form is the person's to set up.
+    nonisolated static let viewTypes: [DatabaseViewType] = [.table, .board, .calendar, .gallery, .list, .timeline, .chart]
+
+    private func viewType(_ name: String?) throws -> DatabaseViewType? {
+        guard let name, !name.isEmpty else { return nil }
+        guard let type = DatabaseViewType(rawValue: name.lowercased()), Self.viewTypes.contains(type) else {
+            throw ToolFailure("Type must be one of: \(Self.viewTypes.map(\.rawValue).joined(separator: ", ")).")
+        }
+        return type
+    }
+
+    private func findView(_ reference: String?, in database: Database) throws -> ViewDefinition {
+        let views = database.orderedViews
+        let reference = (reference ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let found = reference.isEmpty ? views.first : views.first { Self.fold($0.name) == Self.fold(reference) }
+        guard let found else {
+            throw ToolFailure("No view “\(reference)”. Its views: \(views.map(\.name).joined(separator: ", ")). To add one, pass new.")
+        }
+        return found
+    }
+
+    /// A property by name; `nil` is the rows' title.
+    private func viewProperty(_ name: String?, in database: Database) throws -> PropertyDefinition? {
+        let folded = Self.fold((name ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
+        let properties = database.orderedProperties
+        if let property = properties.first(where: { Self.fold($0.name) == folded }) { return property }
+        if isTitleColumn(folded) { return nil }
+        throw ToolFailure("No property “\(name ?? "")”. Its properties: \(([databaseNames.title] + properties.map(\.name)).joined(separator: ", ")).")
+    }
+
+    private func viewSort(_ value: JSONValue, in database: Database) throws -> ViewSort {
+        let property = try viewProperty(value["property"]?.stringValue ?? value.stringValue, in: database)
+        return ViewSort(property: property?.uuid ?? DatabaseField.title, ascending: value["descending"]?.boolValue != true)
+    }
+
+    private func viewFilter(_ value: JSONValue, in database: Database) throws -> ViewFilter {
+        let property = try viewProperty(value["property"]?.stringValue, in: database)
+        let name = property?.name ?? databaseNames.title
+        let valid = FilterOperator.available(for: property?.type)
+        guard let op = valid.first(where: { Self.fold($0.rawValue) == Self.fold(value["op"]?.stringValue ?? "") }) else {
+            throw ToolFailure("“\(name)” takes one of these: \(valid.map(\.rawValue).joined(separator: ", ")).")
+        }
+        var filter = ViewFilter(property: property?.uuid ?? DatabaseField.title, op: op)
+        guard op.needsValue else { return filter }
+        guard let given = value["value"], let text = given.stringValue, !text.isEmpty else {
+            throw ToolFailure("The filter on “\(name)” needs a value.")
+        }
+        filter.text = text
+        switch property?.type {
+        case .number, .uniqueID, .formula, .rollup:
+            if case .number(let number) = JotCell.input(given, for: .number) { filter.number = number }
+            let takesWords = property?.type == .formula || property?.type == .rollup
+            if filter.number == nil, !takesWords || op == .greaterThan || op == .lessThan {
+                throw ToolFailure("The filter on “\(name)” needs a number.")
+            }
+        case .date, .createdTime, .editedTime:
+            guard let day = DueDay(string: text) else { throw ToolFailure("The filter on “\(name)” needs a day, yyyy-MM-dd.") }
+            filter.date = day.date(calendar: calendar)
+        case .select, .status, .multiSelect, .person:
+            let options = property?.settings.options ?? []
+            guard let option = JotCell.option(named: text, in: options, isStatus: property?.type == .status) else {
+                throw ToolFailure("“\(name)” has no option “\(text)”. It has: \(options.map(\.name).joined(separator: ", ")).")
+            }
+            filter.optionID = option.id
+        default:
+            break
+        }
+        return filter
+    }
+
+    /// Boards and charts are made of options; tables and lists can also go by day or check.
+    private static func canGroup(_ type: PropertyType, in view: DatabaseViewType) -> Bool {
+        switch view {
+        case .board: [.status, .select, .person].contains(type)
+        case .table, .list, .chart: DatabaseGrouping.canGroup(by: type)
+        default: false
+        }
+    }
+
+    private func groupProperty(_ name: String, for type: DatabaseViewType, in database: Database) throws -> PropertyDefinition {
+        guard let property = try viewProperty(name, in: database), Self.canGroup(property.type, in: type) else {
+            let fitting = database.orderedProperties.filter { Self.canGroup($0.type, in: type) }.map(\.name)
+            throw ToolFailure(fitting.isEmpty
+                ? "A \(type.rawValue) here has nothing to group by."
+                : "A \(type.rawValue) can't be grouped by “\(name)”. It can by: \(fitting.joined(separator: ", ")).")
+        }
+        return property
+    }
+
+    /// Puts a view back as it was, or takes away the one it added.
+    func undoView(_ before: ChangeMemory.ViewBefore) {
+        guard let view = repository.view(with: before.id) else { return }
+        guard let type = before.type, let config = before.config else { return repository.deleteView(view) }
+        view.typeRaw = type
+        repository.setSettings(ViewConfig.decode(config), of: view)
+        view.config = config
+    }
+
     // MARK: Undo
 
     /// Puts a database back as it was before the answer: its new rows and properties go, the
@@ -359,6 +598,12 @@ extension AssistantTools {
     func undoDatabase(_ change: AssistantChange) {
         defer { edits.forget(change.pageID) }
         guard let edit = change.database, let page = repository.page(with: change.pageID), let database = page.database else { return }
+        for id in edit.trashedRows ?? [] {
+            if let row = repository.page(with: id) { row.trashedAt = nil; row.updatedAt = .now }
+        }
+        for (id, name) in edit.renamed ?? [:] {
+            if let property = database.property(id) { repository.renameProperty(property, to: name) }
+        }
         for id in edit.addedRows {
             if let row = repository.page(with: id) { repository.deletePermanently(row) }
         }
@@ -380,13 +625,13 @@ extension AssistantTools {
     nonisolated static let databaseDeclarations: [JSONValue] = [
         [
             "name": "create_database",
-            "description": "Makes a database: a table of rows with properties (a project's tasks with status and dates, a reading list, exams). With in_page it is shown inside that page (make the page first with create_page). Give its properties and, if you know them, its rows. Every database starts with a status and a date property: name them with the first status and date you list.",
+            "description": "Makes a database: rows with properties (a project's tasks with status and dates, a reading list, exams), on a page of its own or inside one. It gets exactly the properties you list, in that order. The rows' titles are its first column, called “Name” (“Nombre” in Spanish): never list that one.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "title": ["type": "string"],
-                    "in_page": ["type": "string", "description": "Page id to show it in, at the end. Omit for a page of its own."],
-                    "parent": ["type": "string", "description": "Without in_page: the page to put it under."],
+                    "in_page": ["type": "string", "description": "Page id to show it in, at the end."],
+                    "parent": ["type": "string", "description": "Or the page to put it under."],
                     "properties": [
                         "type": "array",
                         "items": [
@@ -394,7 +639,7 @@ extension AssistantTools {
                             "properties": [
                                 "name": ["type": "string"],
                                 "type": ["type": "string", "enum": ["text", "number", "date", "status", "select", "multi_select", "checkbox", "url", "person"]],
-                                "options": ["type": "array", "items": ["type": "string"], "description": "For select, multi_select and status (status: to do, in progress, done, in that order)."],
+                                "options": ["type": "array", "items": ["type": "string"], "description": "For select, multi_select and status (to do, in progress, done, in that order)."],
                             ],
                             "required": ["name", "type"],
                         ],
@@ -406,19 +651,19 @@ extension AssistantTools {
         ],
         [
             "name": "add_rows",
-            "description": "Adds rows to a database, with their values by property name. Read it first (read_page) to see its properties and options.",
+            "description": "Adds rows to a database. Read it first (read_page) to see its properties and options.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "database": ["type": "string", "description": "Database id or title. Omit for the open one."],
-                    "rows": rowsSchema,
+                    "rows": sameRows,
                 ],
                 "required": ["rows"],
             ],
         ],
         [
             "name": "update_rows",
-            "description": "Changes rows of a database: their title or values by property name. Only the values given change; null clears one.",
+            "description": "Changes rows of a database. Only the values given change; null clears one.",
             "parameters": [
                 "type": "object",
                 "properties": [
@@ -430,7 +675,7 @@ extension AssistantTools {
                             "properties": [
                                 "row": ["type": "string", "description": "The row's id in brackets, or its title."],
                                 "title": ["type": "string"],
-                                "values": valuesSchema,
+                                "values": ["type": "object", "description": "As in create_database."],
                             ],
                             "required": ["row"],
                         ],
@@ -453,11 +698,70 @@ extension AssistantTools {
                 "required": ["name", "type"],
             ],
         ],
+        [
+            "name": "delete_rows",
+            "description": "Moves rows of a database to the Trash (they can be restored). The app asks the person to confirm.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "database": ["type": "string", "description": "Database id or title. Omit for the open one."],
+                    "rows": ["type": "array", "items": ["type": "string"], "description": "The rows' ids, in brackets in read_page."],
+                ],
+                "required": ["rows"],
+            ],
+        ],
+        [
+            "name": "rename_property",
+            "description": "Gives a database's property (a column) another name.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "database": ["type": "string", "description": "Database id or title. Omit for the open one."],
+                    "name": ["type": "string", "description": "The name it has."],
+                    "new_name": ["type": "string"],
+                ],
+                "required": ["name", "new_name"],
+            ],
+        ],
+        [
+            "name": "set_view",
+            "description": "Changes one of a database's views, or adds one with new. filters and sorts replace those it has; an empty list clears them. read_page shows its views.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "database": ["type": "string", "description": "Database id or title. Omit for the open one."],
+                    "view": ["type": "string", "description": "The view's name; omit for the first."],
+                    "new": ["type": "string", "description": "Instead of view: the name of a view to add."],
+                    "type": ["type": "string", "enum": .array(viewTypes.map { .string($0.rawValue) })],
+                    "filters": [
+                        "type": "array",
+                        "items": [
+                            "type": "object",
+                            "properties": [
+                                "property": ["type": "string", "description": "Property name, or Name for the title."],
+                                "op": ["type": "string", "enum": .array(FilterOperator.allCases.map { .string($0.rawValue) })],
+                                "value": ["type": "string", "description": "A word, number, option's name or day yyyy-MM-dd."],
+                            ],
+                            "required": ["property", "op"],
+                        ],
+                    ],
+                    "sorts": [
+                        "type": "array",
+                        "items": [
+                            "type": "object",
+                            "properties": ["property": ["type": "string"], "descending": ["type": "boolean"]],
+                            "required": ["property"],
+                        ],
+                    ],
+                    "group": ["type": "string", "description": "Property to group by; empty to stop."],
+                ],
+            ],
+        ],
     ]
 
     nonisolated private static let valuesSchema: JSONValue = [
         "type": "object",
-        "description": "Property name → value: text; a number; a day yyyy-MM-dd or a range yyyy-MM-dd/yyyy-MM-dd; true or false; an option's name (select, status) or a list of names (multi_select); for person, names of the people listed in that property (you can't add others: people are added from who the page is shared with).",
+        "description": "Property name → value: text; a number; true or false; a day yyyy-MM-dd or a range yyyy-MM-dd/yyyy-MM-dd; an option's name, or a list of them for multi_select; for person, only names listed in that property.",
     ]
 
     nonisolated private static let rowsSchema: JSONValue = [
@@ -468,7 +772,20 @@ extension AssistantTools {
             "properties": [
                 "title": ["type": "string"],
                 "values": valuesSchema,
+                "image": ["type": "string", "description": "Its cover, seen in a gallery: an image_id."],
+                "draw": ["type": "string", "description": "Or what to draw for it."],
             ],
+            "required": ["title"],
+        ],
+    ]
+
+    /// The same, for the tool that adds them to one there is.
+    nonisolated private static let sameRows: JSONValue = [
+        "type": "array",
+        "description": "As in create_database, 100 at most.",
+        "items": [
+            "type": "object",
+            "properties": ["title": ["type": "string"], "values": ["type": "object"], "image": ["type": "string"], "draw": ["type": "string"]],
             "required": ["title"],
         ],
     ]

@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-// Comments on pages, and the activity they make (mentions, answers). They live on the server
+// Comments on pages. They live on the server
 // (see the migration `comments.sql`): the app reads a page's comments when it shows them, and
 // hears on the live channel when they change.
 
@@ -86,55 +86,6 @@ public struct CommentThread: Equatable, Sendable, Identifiable {
             return CommentThread(root: root, replies: replies)
         }
         .sorted { ($0.isResolved ? 1 : 0, $0.root.createdAt) < ($1.isResolved ? 1 : 0, $1.root.createdAt) }
-    }
-}
-
-/// Something that happened to someone: they were named, answered, their page got a comment,
-/// or they were given a row of a shared database.
-public struct ActivityItem: Equatable, Codable, Sendable, Identifiable {
-    public enum Kind: String, Codable, Sendable {
-        case mention, reply, comment
-        /// Assigned a row: `page` is the row, `pageTitle` its title, `excerpt` its database.
-        case assigned
-    }
-
-    public var id: UUID
-    public var kind: Kind
-    /// The comment it is about; none for an assignment.
-    public var comment: UUID?
-    public var page: UUID
-    public var pageTitle: String
-    public var actorName: String
-    public var excerpt: String
-    public var createdAt: Date
-    public var readAt: Date?
-
-    public var isUnread: Bool { readAt == nil }
-
-    public init(id: UUID, kind: Kind, comment: UUID?, page: UUID, pageTitle: String, actorName: String, excerpt: String,
-                createdAt: Date, readAt: Date? = nil) {
-        self.id = id
-        self.kind = kind
-        self.comment = comment
-        self.page = page
-        self.pageTitle = pageTitle
-        self.actorName = actorName
-        self.excerpt = excerpt
-        self.createdAt = createdAt
-        self.readAt = readAt
-    }
-
-    init?(row: JSONValue) {
-        let comment = row["comment_id"]?.stringValue.flatMap(UUID.init(uuidString:))
-        guard let id = row["id"]?.stringValue.flatMap(UUID.init(uuidString:)),
-              let kind = row["kind"]?.stringValue.flatMap(Kind.init(rawValue:)),
-              comment != nil || kind == .assigned,
-              let page = row["page"]?.stringValue.flatMap(UUID.init(uuidString:)),
-              let created = row["created_at"]?.stringValue.flatMap(SyncDates.date)
-        else { return nil }
-        self.init(id: id, kind: kind, comment: comment, page: page, pageTitle: row["page_title"]?.stringValue ?? "",
-                  actorName: row["actor_name"]?.stringValue ?? "", excerpt: row["excerpt"]?.stringValue ?? "",
-                  createdAt: created, readAt: row["read_at"]?.stringValue.flatMap(SyncDates.date))
     }
 }
 
@@ -225,33 +176,6 @@ public enum CommentsAPI {
 
     public static func resolve(_ config: CloudConfig, accessToken: String, comment: UUID, resolved: Bool) -> URLRequest {
         SharingAPI.rpc(config, accessToken: accessToken, "comment_resolve", ["p_comment": SyncFields.uuid(comment), "p_resolved": .bool(resolved)])
-    }
-
-    /// The latest activity of the account, newest first.
-    public static func activity(_ config: CloudConfig, accessToken: String, limit: Int = 50) -> URLRequest {
-        get(config, accessToken: accessToken, path: "rest/v1/activity",
-            query: "select=id,kind,comment_id,page,page_title,actor_name,excerpt,created_at,read_at&order=created_at.desc&limit=\(limit)")
-    }
-
-    public static func activity(from data: Data) throws -> [ActivityItem] {
-        guard let rows = try JSONValue(data: data).arrayValue else { throw SyncFailure.server(200, "Unexpected answer.") }
-        return rows.compactMap(ActivityItem.init(row:))
-    }
-
-    /// Tells people of a shared page they were given a row of one of its databases. The server
-    /// tells only people in the share, never the caller.
-    public static func assign(_ config: CloudConfig, accessToken: String, share: UUID, row: UUID, rowTitle: String,
-                              databaseTitle: String, people: [String]) -> URLRequest {
-        SharingAPI.rpc(config, accessToken: accessToken, "assign_notify", [
-            "p_share": SyncFields.uuid(share), "p_row": SyncFields.uuid(row), "p_row_title": .string(rowTitle),
-            "p_database_title": .string(databaseTitle), "p_people": .array(people.map { .string($0.lowercased()) }),
-        ])
-    }
-
-    /// Marks activity seen: these, or all with `nil`.
-    public static func markRead(_ config: CloudConfig, accessToken: String, ids: [UUID]?) -> URLRequest {
-        SharingAPI.rpc(config, accessToken: accessToken, "activity_read",
-                       ["p_ids": ids.map { .array($0.map { SyncFields.uuid($0) }) } ?? .null])
     }
 
     private static func get(_ config: CloudConfig, accessToken: String, path: String, query: String) -> URLRequest {

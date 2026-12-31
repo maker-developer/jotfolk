@@ -2,6 +2,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 import SwiftUI
+import SwiftData
 
 extension PageRepository {
     /// A new row as `view` makes it: from the view's default template when it still has one.
@@ -144,8 +145,9 @@ struct RowTemplatesSheet: View {
                         dismiss()
                         appModel.open(template)
                     } label: {
-                        Label("New Template", glyph: .plus)
+                        Label("New Template", glyph: .plus).foregroundStyle(Theme.accent)
                     }
+                    .listRowBackground(Theme.paper)
                 }
             }
             .jfGroupedBackground()
@@ -153,11 +155,7 @@ struct RowTemplatesSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+            .sheetClose()
         }
         .presentationDetents([.medium, .large])
     }

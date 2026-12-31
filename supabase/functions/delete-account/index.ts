@@ -4,8 +4,8 @@
 // Body: {"confirm": "delete"}, so a stray request can't do it.
 //
 // Removing the user from Supabase Auth removes, by ON DELETE CASCADE, every row that belongs
-// to it (profile, Jot usage, synced records). Files in Storage don't cascade, so the
-// user's folders are emptied first. Answers 200 {"deleted": true}, or an error in the same
+// to it (profile, Jot usage, synced records). Files in Storage don't cascade, so what they
+// published and the user's folders are emptied first. Answers 200 {"deleted": true}, or an error in the same
 // shape as the jot function's.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -70,6 +70,15 @@ Deno.serve(async (req) => {
   if (body.confirm !== "delete") return failure(400, "INVALID_ARGUMENT", "Confirm the deletion.");
 
   try {
+    // Pages they published are kept by their link's name, not in a folder of theirs, and anyone
+    // can open them: they go first.
+    const { data: pages, error: pagesError } = await admin.from("published_pages").select("slug").eq("owner_id", userId);
+    if (pagesError) throw pagesError;
+    const copies = (pages ?? []).map((page) => `${page.slug}.html`);
+    for (let at = 0; at < copies.length; at += 500) {
+      const { error: copiesError } = await admin.storage.from("published").remove(copies.slice(at, at + 500));
+      if (copiesError) throw copiesError;
+    }
     for (const bucket of USER_BUCKETS) await emptyFolder(bucket, userId);
   } catch (error) {
     console.error("storage", error);

@@ -130,11 +130,11 @@ struct PageIconPicker: View {
     var body: some View {
         let mark = page.mark
         VStack(spacing: 0) {
-            PaintJars(paint: Binding(get: { page.gouache.rawValue }, set: { set(PageMark(sign: mark.sign ?? plain, paint: $0, isFolder: mark.isFolder)) }), hasPaper: false)
+            PaintJars(paint: Binding(get: { page.gouache.rawValue }, set: { var new = mark; new.sign = mark.sign ?? plain; new.paint = $0; set(new) }), hasPaper: false)
                 .padding(.horizontal, Theme.Space.l)
                 .padding(.top, Theme.Space.l)
             IconPicker(selection: mark.sign, paint: page.gouache) { sign in
-                set(PageMark(sign: sign, paint: mark.paint, isFolder: mark.isFolder))
+                var new = mark; new.sign = sign; set(new)
                 done()
             }
         }

@@ -4,6 +4,9 @@
 
 import { markdownBlocks, taskBlock } from "./markdownBlocks.js";
 import { pageMarkdown } from "./pageMarkdown.js";
+import { onDay, placeOf, PROJECTS, written, type Place } from "./places.ts";
+import { documentBlocks, officeTools, presentationBlocks } from "./office.ts";
+import { drawn, withPictures } from "./drawings.ts";
 import type { Agent, Run } from "./prompt.ts";
 
 /// What the tools need from the database, kept apart so tests can stand in for it.
@@ -20,22 +23,7 @@ export interface Store {
   makeImage?(owner: string, prompt: string, shape: "square" | "portrait" | "landscape"): Promise<{ file: string; prompt: string }>;
   /** The person's agents, for working with other agents. */
   agents?: AgentDesk;
-  /** Puts the agent's card on the person's Home, replacing the one it had; null takes it away. */
-  saveCard?(agent: Agent, run: Run, card: HomeCard | null): Promise<void>;
 }
-
-/// An agent's card on Home: what its task leaves to glance at, without a page.
-export type HomeCard = {
-  title: string;
-  body: string;
-  figures: { label: string; value: string; note?: string }[];
-  items: { text: string; detail?: string; done?: boolean }[];
-  links: CardLink[];
-  page: string | null;
-};
-
-/// Something on the web the card points to: a story, an article, a video, a product.
-export type CardLink = { url: string; title: string; text?: string; source?: string; image?: string };
 
 /// What an agent needs to make other agents and hand them work, as the same person.
 export interface AgentDesk {
@@ -43,8 +31,8 @@ export interface AgentDesk {
   create(owner: string, fields: { name: string; instructions: string; icon: string | null; schedule: Record<string, unknown> | null; can_write: boolean; web: boolean; time_zone: string; write_root: string | null }): Promise<{ id: string; name: string }>;
   /** Starts a run of one of the person's agents; throws when it can't start now. */
   start(owner: string, agent: string, request: string): Promise<{ id: string }>;
-  /** Changes an agent's own name, icon or standing task. */
-  updateSelf?(owner: string, agent: string, fields: { name?: string; icon?: string; instructions?: string }): Promise<void>;
+  /** Changes an agent's own name or standing task. */
+  updateSelf?(owner: string, agent: string, fields: { name?: string; instructions?: string }): Promise<void>;
   /** Sets when an agent works on its own (null: only when asked). */
   schedule?(owner: string, agent: string, schedule: Record<string, unknown> | null): Promise<{ next_run_at: string | null }>;
   /** The agent's latest run: its status and reply. */
@@ -53,8 +41,13 @@ export interface AgentDesk {
 
 export type ToolResult = { ok: true; [key: string]: unknown } | { ok: false; error: string };
 
-/// The step the app shows for a call: which tool, about what, and how it went.
-export type ToolStep = { tool: string; subject: string | null; detail: string | null; failed: boolean };
+/// The step the app shows for a call: which tool, about what, where in the app, and how it went.
+export type ToolStep = { tool: string; subject: string | null; detail: string | null; failed: boolean; place: Place | null };
+
+/// The cursors an agent can be. An agent keeps its look where pages keep their icon, as
+/// "cursor/<shape>/<color>"; blue is Jot's own.
+const SHAPES = ["arrow", "drop", "bubble", "gem", "leaf", "pencil", "spark"];
+const COLORS = ["tangerine", "violet", "pink", "green", "lime", "red", "aqua", "night", "pearl"];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /// How much of a page one read_page call answers; longer pages come in parts.
@@ -63,7 +56,7 @@ const MAX_CONTENT = 120_000;
 const MAX_NOTES = 20;
 
 const WRITING = new Set(["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "complete_task",
-  "trash_page", "move_page", "update_task"]);
+  "trash_page", "move_page", "update_task", "write_document", "write_presentation"]);
 /// How much of a web page read_link answers.
 const LINK_TEXT = 30_000;
 
@@ -75,7 +68,7 @@ function fn(name: string, description: string, properties: Record<string, unknow
 /// and running code for calculations and tables.
 export function declarations(agent: Agent): unknown[] {
   const page = { type: "string", description: "The page's id (from search_pages, recent_pages or read_page)." };
-  const content = { type: "string", description: "Markdown: # headings, paragraphs, - lists, 1. lists, - [ ] to-dos, > quotes, ``` code, | tables |." };
+  const content = { type: "string", description: "Markdown: # headings, paragraphs, - lists, 1. lists, - [ ] to-dos, > quotes, ``` code, | tables |, and pictures: ![what it shows](draw: its full description in English)." };
   const tools: unknown[] = [
     fn("search_pages", "Finds the person's pages whose title or text has every word of the query. Answers ids, titles and a snippet.", {
       query: { type: "string", description: "A few words to look for." },
@@ -95,17 +88,18 @@ export function declarations(agent: Agent): unknown[] {
       url: { type: "string", description: "The full address, https://…" },
     }, ["url"]),
     fn("list_agents", "The person's other agents: ids, names, what each does, and whether it's working now.", {}, []),
-    fn("create_agent", "Makes a new agent for the person: a separate AI worker like you, with its own chat in the Conversations drawer, its own memory and, if given, its own schedule. You can hand it work afterwards with message_agent.", {
-      name: { type: "string", description: "A short name." },
+    fn("create_agent", "Makes a new agent for the person: a separate AI worker like you, with its own thread in the Assistant tab, its own memory and, if given, its own schedule. The person sees it as a cursor with the shape and color you give it. You can hand it work afterwards with message_agent.", {
+      name: { type: "string", description: "A short name. The one the person said, if they said one." },
       instructions: { type: "string", description: "Its standing task and how to do it, in the person's language, written to it (\u201cYou \u2026\u201d). Specific: what, how often, where to write, what good looks like." },
-      icon: { type: "string", description: "A Glyphfolk icon name (e.g. calendar, book-open, list-todo, newspaper, sparkles). Optional." },
+      shape: { type: "string", enum: SHAPES, description: "Its cursor's shape. Optional." },
+      color: { type: "string", enum: COLORS, description: "Its cursor's color. Pick one that tells it apart. Optional." },
       every: { type: "string", enum: ["hour", "day", "week"], description: "How often it works on its own. Omit for only when asked." },
       at: { type: "string", description: "HH:MM, for every day or week. Optional." },
       days: { type: "array", items: { type: "integer" }, description: "For every week: days 1 (Monday) to 7." },
       can_write: { type: "boolean", description: "May it create and change pages? True by default." },
       web: { type: "boolean", description: "May it search the web? True by default." },
     }, ["name", "instructions"]),
-    fn("message_agent", "Gives one of the person's agents something to do now, in a message to it. It works on its own; its reply appears in its chat. Read it later with check_agent.", {
+    fn("message_agent", "Gives one of the person's agents something to do now, in a message to it. It works on its own; its reply appears in its thread. Read it later with check_agent.", {
       agent: { type: "string", description: "The agent's id, from list_agents or create_agent." },
       message: { type: "string", description: "What to do, as you'd write it to a colleague." },
     }, ["agent", "message"]),
@@ -117,37 +111,8 @@ export function declarations(agent: Agent): unknown[] {
       at: { type: "string", description: "HH:MM, for every day or week. Optional." },
       days: { type: "array", items: { type: "integer" }, description: "For every week: days 1 (Monday) to 7." },
     }, ["every"]),
-    fn("set_home_card", "Puts your card on the person's Home screen, replacing the one you had. Home is the person's quick daily summary: your card is your bulletin there, whatever your job is (news, a project, money, studies, tasks, prices, a topic you watch). Show what's new since last time, at a glance: a short summary, a few figures, a list, and the web pages it comes from as links (one link per story, article or thing to open; the person swipes through them inside the card and taps one to read it). Keep it current each time you work. It needs no page; give a page only when the full result lives in one.", {
-      title: { type: "string", description: "A short title, like a widget's (“Hoy”, “Gastos de diciembre”)." },
-      body: { type: "string", description: "One to three short sentences, light Markdown. Optional." },
-      figures: {
-        type: "array", description: "Up to 4 figures, each a short label and its value. Optional.",
-        items: { type: "object", properties: { label: { type: "string" }, value: { type: "string" }, note: { type: "string", description: "A short change or context, like “+2” or “esta semana”. Optional." } }, required: ["label", "value"] },
-      },
-      items: {
-        type: "array", description: "Up to 8 short lines. Optional.",
-        items: { type: "object", properties: { text: { type: "string" }, detail: { type: "string", description: "A word or two on the right, like a day or an amount. Optional." }, done: { type: "boolean" } }, required: ["text"] },
-      },
-      links: {
-        type: "array", description: "Up to 10 web pages, the most important first, each shown as a preview with its picture. Use them for anything that has its own page on the web (each news story, article, video, listing), instead of putting addresses in body or items. Optional.",
-        items: {
-          type: "object",
-          properties: {
-            url: { type: "string", description: "The page's full address, as you found it (https://…)." },
-            title: { type: "string", description: "Its headline, in the person's language." },
-            text: { type: "string", description: "One or two sentences on what it says and why it matters. Optional." },
-            source: { type: "string", description: "Who published it, like \u201cEl País\u201d. Optional." },
-            image: { type: "string", description: "The address of its main picture, when you have one. Optional: the app finds it otherwise." },
-          },
-          required: ["url", "title"],
-        },
-      },
-      page: { type: "string", description: "The id of a page the card opens. Optional." },
-    }, ["title"]),
-    fn("clear_home_card", "Takes your card off the person's Home, when it no longer has anything to show or they ask.", {}, []),
-    fn("update_myself", "Changes your own name, icon or standing task (the instructions you get every run). Use it when you're new and the person tells you what you're for, and whenever they change what you should do, so your next runs, including the ones on your own, do the new job.", {
-      name: { type: "string", description: "A short name for what you do, in their language (\u201cResumen de noticias\u201d). Optional." },
-      icon: { type: "string", description: "A Glyphfolk icon name (e.g. calendar, book-open, list-todo, newspaper, sun, wallet, sparkles). Optional." },
+    fn("update_myself", "Changes your own standing task (the instructions you get every run), or your name when the person asks you to change it. Use it when you're new and the person tells you what you're for, and whenever they change what you should do, so your next runs, including the ones on your own, do the new job.", {
+      name: { type: "string", description: "The new name the person asked for. Omit it otherwise: you keep the name you were given." },
       instructions: { type: "string", description: "Your whole standing task, written to yourself (\u201cYou \u2026\u201d): what, how often, where results go, what good looks like. Replaces the old one. Optional." },
     }, []),
     fn("remember", "Keeps a short note for your next runs: a preference you learned, or where a long job got to.", {
@@ -184,18 +149,22 @@ export function declarations(agent: Agent): unknown[] {
     }, ["title", "questions"]),
     fn("finish", "Ends the run, once the task is done and checked. The summary is what the person reads first.", {
       summary: { type: "string", description: "What you did, which pages you made or changed (by title), and anything they should look at. A few sentences." },
+      nothing_new: { type: "boolean", description: "True only when nobody asked for this run (your schedule, or something they left to you) and there's nothing worth telling: it stays out of your thread and sends no notice." },
     }, ["summary"]),
   ];
   if (agent.can_write) {
     tools.push(
       fn("create_page", "Makes a page with a title and content.", {
-        title: { type: "string" }, content, parent: { type: "string", description: "The id of the page it goes under. Optional." },
-      }, ["title"]),
+        title: { type: "string" }, content,
+        parent: { type: "string", description: "The id of the page or folder it goes under, from THEIR PAGES; \u201ctop\u201d only for something that starts a subject of its own." },
+        why_here: { type: "string", description: "In a few words, why the person would look for it there." },
+      }, ["title", "parent", "why_here"]),
+      ...officeTools().map((tool) => ({ type: "function", ...tool, strict: false })),
       fn("append_to_page", "Adds content at the end of a page. For long work, call it once per part.", { page, content }, ["page", "content"]),
       fn("replace_page_content", "Writes a page's text anew: its text blocks are replaced by the content (pictures, files and drawings stay). Use it to rewrite or fix a page you read; it can be undone.", { page, content }, ["page", "content"]),
       fn("rename_page", "Gives a page another title.", { page, title: { type: "string" } }, ["page", "title"]),
-      fn("add_task", "Adds a to-do, with a due day if given. A to-do with a due day shows in the Calendar tab on that day: this is how to put something on the person's calendar. Without a page it goes to their \u201cTareas\u201d page (made the first time).", {
-        page: { type: "string", description: "The page's id, when the to-do belongs to one. Optional." },
+      fn("add_task", "Adds a to-do, with a due day if given. A to-do with a due day shows in the Calendar tab on that day: this is how to put something on the person's calendar. Without a page it goes to their \u201cTareas\u201d list, which is right for anything loose.", {
+        page: { type: "string", description: "Only when a page is about this very thing and holds its to-dos. Omit it otherwise." },
         text: { type: "string" }, due: { type: "string", description: "yyyy-MM-dd. Optional." },
       }, ["text"]),
       fn("complete_task", "Checks a to-do off (or opens it again with done false).", {
@@ -209,10 +178,12 @@ export function declarations(agent: Agent): unknown[] {
       fn("move_page", "Puts a page under another page, or at the top level with no parent.", {
         page, parent: { type: "string", description: "The id of the page it goes under. Omit for the top level." },
       }, ["page"]),
-      fn("trash_page", "Moves a page, with what's under it, to the trash (the person can bring it back, and undoing the run does). Only when the task asks for it.", { page }, ["page"]),
+      fn("trash_page", "Moves pages, with what's under them, to the trash (the person can bring them back, and undoing the run does). Only when the task asks for it, and then at once, all of them in one call.", {
+        page, pages: { type: "array", items: { type: "string" }, description: "Several at once, by their ids." },
+      }, []),
     );
   }
-  tools.push(fn("create_image", "Makes a real picture from a description and shows it in your chat, where the person can add it to a page, make it a page's cover or share it. Use it whenever they ask for an image, drawing, illustration, cover or icon; never draw with text characters. Describe it fully in English: subject, style, colors, composition, any text word for word. One picture per call; it takes up to a minute.", {
+  tools.push(fn("create_image", "Makes a real picture from a description and shows it in your thread, where the person can add it to a page, make it a page's cover or share it. For an image, drawing, illustration or icon by itself: one inside a page, a document or slides is said in that same call. Never draw with text characters. Describe it fully in English: subject, style, colors, composition, any text word for word. One picture per call; it takes up to a minute.", {
     prompt: { type: "string", description: "The full description of the picture." },
     shape: { type: "string", enum: ["square", "portrait", "landscape"], description: "square by default; landscape suits a page cover." },
   }, ["prompt"]));
@@ -225,15 +196,24 @@ export function isWriting(name: string): boolean {
   return WRITING.has(name);
 }
 
+/// Where a call will take the agent, known before it's carried out; null when the arguments
+/// don't say, or when the agent may only read and the call would write.
+export function destination(name: string, args: Record<string, unknown>, agent: Agent): Place | null {
+  return isWriting(name) && !agent.can_write ? null : placeOf(name, args, agent);
+}
+
 /// Carries out one call. Never throws: a failure comes back for the agent to read and fix.
+/// The step stays in the place the arguments gave unless the work says a more exact one; a
+/// call that failed was nowhere.
 export async function runTool(name: string, args: Record<string, unknown>, agent: Agent, run: Run, store: Store): Promise<{ result: ToolResult; step: ToolStep }> {
-  const step: ToolStep = { tool: name, subject: null, detail: null, failed: false };
+  const step: ToolStep = { tool: name, subject: null, detail: null, failed: false, place: destination(name, args, agent) };
   try {
     const result = await carry(name, args, agent, run, store, step);
     return { result, step };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     step.failed = true;
+    step.place = null;
     step.detail = message.slice(0, 500);
     return { result: { ok: false, error: message }, step };
   }
@@ -299,41 +279,72 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
     case "create_page": {
       const pageTitle = text(args.title, 200);
       if (!pageTitle) throw new Error("Give the page a title.");
-      let parent = args.parent == null || args.parent === "" ? null : pageID(args.parent);
+      let parent = args.parent == null || args.parent === "" || /^top/i.test(String(args.parent)) ? null : pageID(args.parent);
       if (agent.write_root) {
         parent = parent ?? agent.write_root;
         await mayWrite(parent, agent, store);
       }
-      const blocks = markdownBlocks(content(args.content));
+      const twin = await sameTitle(pageTitle, parent, agent, store);
+      if (twin) throw new Error(`There's already a page called \u201c${pageTitle}\u201d there (id ${twin}): add to it, or give this one a title that tells them apart.`);
+      const { args: said, told } = await drawn({ content: content(args.content) }, owner, store.makeImage);
+      const blocks = withPictures(said.content as string, markdownBlocks);
       const made = await store.rpc("page_create_as", { p_owner: owner, p_title: pageTitle, p_blocks: blocks, p_parent: parent });
       const user = (await store.recordUser("page", made.id)) ?? owner;
       await store.addChange(run, { kind: "created_page", record_user: user, page: made.id, data: {} });
       step.subject = pageTitle;
       step.detail = String(blocks.length);
-      return { ok: true, id: made.id, title: made.title, blocks: blocks.length };
+      step.place = written(made.id, made.blocks);
+      return { ok: true, id: made.id, title: made.title, blocks: blocks.length, ...(told ? { pictures: told } : {}) };
+    }
+    case "write_document": case "write_presentation": {
+      const pageTitle = text(args.title, 200);
+      if (!pageTitle) throw new Error("Give it a title.");
+      let parent = args.parent == null || args.parent === "" || /^top/i.test(String(args.parent)) ? null : pageID(args.parent);
+      if (agent.write_root) {
+        parent = parent ?? agent.write_root;
+        await mayWrite(parent, agent, store);
+      }
+      const twin = await sameTitle(pageTitle, parent, agent, store);
+      if (twin) throw new Error(`There's already a page called \u201c${pageTitle}\u201d there (id ${twin}): give this one a title that tells them apart.`);
+      const whole = name === "write_presentation" ? args : { ...args, content: content(args.content) };
+      const blocksOf = (from: Record<string, unknown>) => name === "write_presentation" ? presentationBlocks(from) : { blocks: documentBlocks(from), mend: [] };
+      // Read once without its pictures: what's wrong with it is said before any is drawn.
+      if (blocksOf(whole).blocks.length > 300) throw new Error("That's too long for one call: write the first part, and add the rest with append_to_page.");
+      const { args: said, told } = await drawn(whole, owner, store.makeImage), { blocks, mend } = blocksOf(said), isDeck = name === "write_presentation";
+      const made = await store.rpc("page_create_as", { p_owner: owner, p_title: pageTitle, p_blocks: blocks, p_parent: parent });
+      const user = (await store.recordUser("page", made.id)) ?? owner;
+      await store.addChange(run, { kind: "created_page", record_user: user, page: made.id, data: {} });
+      step.subject = pageTitle;
+      step.detail = String(blocks.length - 1);
+      step.place = written(made.id, made.blocks);
+      return { ok: true, id: made.id, title: made.title, ...(isDeck ? { slides: blocks.length - 1 } : { blocks: blocks.length - 1 }), ...(told ? { pictures: told } : {}), ...(mend.length ? { to_mend: mend } : {}) };
     }
     case "append_to_page": {
       const id = pageID(args.page);
       await mayWrite(id, agent, store);
-      const blocks = markdownBlocks(content(args.content));
-      if (!blocks.length) throw new Error("Write something to add.");
+      const { args: said, told } = await drawn({ content: content(args.content) }, owner, store.makeImage);
+      const blocks = withPictures(said.content as string, markdownBlocks);
+      if (!blocks.length) throw new Error(told?.missing?.join(" ") ?? "Write something to add.");
       const added = await store.rpc("page_append_as", { p_owner: owner, p_page: id, p_blocks: blocks });
       const user = (await store.recordUser("page", id)) ?? owner;
       await store.addChange(run, { kind: "added_blocks", record_user: user, page: id, data: { blocks: added.blocks } });
       step.subject = title(added.title);
       step.detail = String(added.blocks.length);
-      return { ok: true, page: id, title: title(added.title), added: added.blocks.length };
+      step.place = written(id, added.blocks);
+      return { ok: true, page: id, title: title(added.title), added: added.blocks.length, ...(told ? { pictures: told } : {}) };
     }
     case "replace_page_content": {
       const id = pageID(args.page);
       await mayWrite(id, agent, store);
-      const blocks = markdownBlocks(content(args.content));
+      const { args: said, told } = await drawn({ content: content(args.content) }, owner, store.makeImage);
+      const blocks = withPictures(said.content as string, markdownBlocks);
       if (!blocks.length) throw new Error("Write the page's new content.");
       const changed = await store.rpc("page_replace_as", { p_owner: owner, p_page: id, p_blocks: blocks });
       await store.addChange(run, { kind: "replaced_blocks", record_user: changed.user, page: id, data: { removed: changed.removed, added: changed.added } });
       step.subject = title(changed.title);
       step.detail = String(changed.added.length);
-      return { ok: true, page: id, title: title(changed.title), blocks: changed.added.length };
+      step.place = written(id, changed.added);
+      return { ok: true, page: id, title: title(changed.title), blocks: changed.added.length, ...(told ? { pictures: told } : {}) };
     }
     case "rename_page": {
       const id = pageID(args.page);
@@ -349,11 +360,15 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       const task = text(args.text, 2000);
       if (!task) throw new Error("Say what the to-do is.");
       const due = args.due == null || args.due === "" ? null : day(args.due);
+      const again = await sameTask(task, agent, store);
+      if (again) throw new Error(`That to-do is already on \u201c${title(again.pageTitle)}\u201d (id ${again.id}). Change it with update_task instead of adding it twice.`);
       const added = await store.rpc("page_append_as", { p_owner: owner, p_page: id, p_blocks: [taskBlock(task, due)] });
       const user = (await store.recordUser("page", id)) ?? owner;
       await store.addChange(run, { kind: "added_blocks", record_user: user, page: id, data: { blocks: added.blocks } });
       step.subject = task;
-      return { ok: true, task: added.blocks[0], page: id, due };
+      // Put on a page the person named, it's worked on there; else, with a day, on the calendar.
+      step.place = due && !args.page ? onDay(due, added.blocks[0]) : written(id, added.blocks);
+      return { ok: true, task: added.blocks[0], page: id, put_on: title(added.title), due };
     }
     case "complete_task": {
       const task = String(args.task ?? "").trim().toLowerCase();
@@ -368,6 +383,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       const user = (await store.recordUser("block", task)) ?? owner;
       await store.addChange(run, { kind: "set_task", record_user: user, page: changed.page, data: { task, before: !done } });
       step.subject = changed.text;
+      step.place = written(changed.page, [task]);
       return { ok: true, task, done };
     }
     case "project_tree": {
@@ -400,6 +416,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       const changed = await store.rpc("task_update_as", { p_owner: owner, p_task: task, p_text: words, p_due: due });
       await store.addChange(run, { kind: "edited_task", record_user: changed.user, page: changed.page, data: { task, before: changed.before } });
       step.subject = changed.text;
+      step.place = due ? onDay(due, task) : written(changed.page, [task]);
       return { ok: true, task, text: changed.text, due: changed.due ?? null };
     }
     case "move_page": {
@@ -418,13 +435,31 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       return { ok: true, page: id, title: title(moved.title), parent };
     }
     case "trash_page": {
-      const id = pageID(args.page);
-      await mayWrite(id, agent, store);
-      if (id === agent.write_root) throw new Error("Your project itself can't go to the trash.");
-      const trashed = await store.rpc("page_trash_as", { p_owner: owner, p_page: id });
-      await store.addChange(run, { kind: "trashed_page", record_user: trashed.user, page: id, data: {} });
-      step.subject = title(trashed.title);
-      return { ok: true, page: id, title: title(trashed.title), trashed: true };
+      const asked = [args.page, ...(Array.isArray(args.pages) ? args.pages : [])].filter((one) => String(one ?? "").trim());
+      const ids = [...new Set((asked.length ? asked : [args.page]).map(pageID))].slice(0, 50);
+      // All or none is asked for before anything goes.
+      for (const id of ids) {
+        await mayWrite(id, agent, store);
+        if (id === agent.write_root) throw new Error("Your project itself can't go to the trash.");
+      }
+      const gone: { page: string; title: string }[] = [], failed: string[] = [];
+      for (const id of ids) {
+        try {
+          const trashed = await store.rpc("page_trash_as", { p_owner: owner, p_page: id });
+          await store.addChange(run, { kind: "trashed_page", record_user: trashed.user, page: id, data: {} });
+          gone.push({ page: id, title: title(trashed.title) });
+        } catch (error) {
+          // One that went with the page it was in, or was there already: the rest still go.
+          if (ids.length === 1) throw error;
+          failed.push(`${id}: ${error instanceof Error ? error.message : String(error)}`.slice(0, 200));
+        }
+      }
+      if (!gone.length) throw new Error(failed.join("; "));
+      step.subject = gone[0].title;
+      if (gone.length > 1) step.detail = String(gone.length);
+      // The page is gone from its place: the agent is back among the rest.
+      step.place = PROJECTS;
+      return gone.length === 1 && !failed.length ? { ok: true, ...gone[0], trashed: true } : { ok: true, trashed: gone, ...(failed.length ? { not_trashed: failed } : {}) };
     }
     case "create_image": {
       if (!store.makeImage) throw new Error("Pictures can't be made here.");
@@ -434,25 +469,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       const made = await store.makeImage(owner, prompt, shape);
       step.subject = made.prompt.slice(0, 300);
       step.detail = JSON.stringify({ file: made.file, shape });
-      return { ok: true, note: "The picture is in your chat now. Say a word about it; the person can add it to a page from there." };
-    }
-    case "set_home_card": {
-      if (!store.saveCard) throw new Error("Home cards aren't available here.");
-      const card = homeCard(args);
-      if (card.page) {
-        // A page the person can open: the tree of it alone answers nothing otherwise.
-        const seen = await store.rpc("page_tree_as", { p_owner: owner, p_root: card.page, p_depth: 1 });
-        if (!Array.isArray(seen) || !seen.length) throw new Error("There's no page with that id. Leave page out, or use one from search_pages.");
-      }
-      await store.saveCard(agent, run, card);
-      step.subject = card.title;
-      step.detail = JSON.stringify({ figures: card.figures.length, items: card.items.length, links: card.links.length });
-      return { ok: true, note: "Your card is on the person's Home now. Set it again on later runs to keep it current." };
-    }
-    case "clear_home_card": {
-      if (!store.saveCard) throw new Error("Home cards aren't available here.");
-      await store.saveCard(agent, run, null);
-      return { ok: true };
+      return { ok: true, image: made.file, note: "The picture is in your thread now. To have it in something too, give this image there: as a slide's image, in a text as ![what it shows](this image), or with place_image when you have it. Say a word about it." };
     }
     case "list_agents": {
       const desk = deskOf(store);
@@ -468,24 +485,23 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       if (task.length < 10) throw new Error("Write the agent's instructions: what it does and how.");
       const schedule = scheduleOf(args, agent.time_zone);
       const made = await desk.create(owner, {
-        name: agentName, instructions: task, icon: args.icon ? text(args.icon, 80) : null, schedule,
+        name: agentName, instructions: task, icon: lookOf(args), schedule,
         can_write: args.can_write !== false, web: args.web !== false, time_zone: agent.time_zone, write_root: null,
       });
       step.subject = made.name;
-      return { ok: true, id: made.id, name: made.name, note: "It's in the Conversations drawer. Hand it work with message_agent." };
+      return { ok: true, id: made.id, name: made.name, note: "It's in the Assistant tab, in the list of agents. Hand it work with message_agent." };
     }
     case "update_myself": {
       const desk = deskOf(store);
       if (!desk.updateSelf) throw new Error("You can't change yourself here.");
-      const fields: { name?: string; icon?: string; instructions?: string } = {};
+      const fields: { name?: string; instructions?: string } = {};
       if (args.name != null && text(args.name, 80)) fields.name = text(args.name, 80);
-      if (args.icon != null && text(args.icon, 80)) fields.icon = text(args.icon, 80);
       if (args.instructions != null && String(args.instructions).trim()) {
         const task = String(args.instructions).trim().slice(0, 8000);
         if (task.length < 10) throw new Error("Write your whole task: what you do and how.");
         fields.instructions = task;
       }
-      if (!Object.keys(fields).length) throw new Error("Give a new name, icon or instructions.");
+      if (!Object.keys(fields).length) throw new Error("Give your new instructions, or the name the person asked for.");
       await desk.updateSelf(owner, agent.id, fields);
       if (fields.name) agent.name = fields.name;
       if (fields.instructions) agent.instructions = fields.instructions;
@@ -511,7 +527,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       await desk.start(owner, other, `(From the agent \u201c${agent.name}\u201d) ${message}`);
       step.subject = mine.name;
       step.detail = message.slice(0, 300);
-      return { ok: true, agent: other, name: mine.name, note: "It's working on it now. Check later with check_agent, or tell the person its reply will be in its chat." };
+      return { ok: true, agent: other, name: mine.name, note: "It's working on it now. Check later with check_agent, or tell the person its reply will be in its thread." };
     }
     case "check_agent": {
       const desk = deskOf(store);
@@ -525,6 +541,17 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
     default:
       throw new Error(`There's no tool called ${name}.`);
   }
+}
+
+/// A new agent's look from its shape and color, "cursor/drop/blue"; null when neither is given
+/// (the app then gives it one of its own).
+function lookOf(args: Record<string, unknown>): string | null {
+  if (!args.shape && !args.color) return null;
+  const shape = String(args.shape || "drop");
+  const color = String(args.color || "tangerine");
+  if (!SHAPES.includes(shape)) throw new Error(`shape is one of: ${SHAPES.join(", ")}.`);
+  if (!COLORS.includes(color)) throw new Error(`color is one of: ${COLORS.join(", ")}.`);
+  return `cursor/${shape}/${color}`;
 }
 
 /// A schedule from a tool's every / at / days, in the agent's time zone; null when none.
@@ -545,45 +572,6 @@ function scheduleOf(args: Record<string, unknown>, tz: string): Record<string, u
   return schedule;
 }
 
-/// A card from set_home_card's arguments, trimmed to what Home shows.
-export function homeCard(args: Record<string, unknown>): HomeCard {
-  const cardTitle = text(args.title, 80);
-  if (!cardTitle) throw new Error("Give the card a short title.");
-  const list = (value: unknown, max: number) => (Array.isArray(value) ? value : []).filter((x) => x && typeof x === "object").slice(0, max) as Record<string, unknown>[];
-  const figures = list(args.figures, 4).map((f) => {
-    const note = text(f.note, 30);
-    return { label: text(f.label, 40), value: text(f.value, 24), ...(note ? { note } : {}) };
-  }).filter((f) => f.label && f.value);
-  const items = list(args.items, 8).map((i) => {
-    const detail = text(i.detail, 30);
-    return { text: text(i.text, 140), ...(detail ? { detail } : {}), ...(i.done === true ? { done: true } : {}) };
-  }).filter((i) => i.text);
-  const links = list(args.links, 10).map((l) => {
-    const url = cardAddress(l.url);
-    const linkTitle = text(l.title, 160);
-    if (!url || !linkTitle) return null;
-    const about = text(l.text, 400);
-    const source = text(l.source, 40);
-    const image = cardAddress(l.image);
-    return { url, title: linkTitle, ...(about ? { text: about } : {}), ...(source ? { source } : {}), ...(image ? { image } : {}) };
-  }).filter((l): l is CardLink => l !== null);
-  const body = String(args.body ?? "").trim().slice(0, 1200);
-  if (!body && !figures.length && !items.length && !links.length) throw new Error("Give the card something to show: body, figures, items or links.");
-  const page = args.page == null || args.page === "" ? null : pageID(args.page);
-  return { title: cardTitle, body, figures, items, links, page };
-}
-
-/// An address on the open web as text, or "" when it isn't one.
-function cardAddress(value: unknown): string {
-  const raw = String(value ?? "").trim();
-  if (!raw || raw.length > 2000) return "";
-  try {
-    return webAddress(raw).toString();
-  } catch {
-    return "";
-  }
-}
-
 function deskOf(store: Store): AgentDesk {
   if (!store.agents) throw new Error("Working with other agents isn't available here.");
   return store.agents;
@@ -595,8 +583,34 @@ function agentID(value: unknown): string {
   return id;
 }
 
+/// A page with that title in the same place, if there is one. Not finding out isn't a reason to
+/// stop the work.
+async function sameTitle(wanted: string, parent: string | null, agent: Agent, store: Store): Promise<string | null> {
+  try {
+    const near = await store.rpc("page_tree_as", { p_owner: agent.owner_id, p_root: parent, p_depth: 1 });
+    const found = (near as any[]).find((p) => (parent ? p.parent === parent : !p.parent) && fold(p.title) === fold(wanted));
+    return found?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/// An open to-do with the same words.
+async function sameTask(words: string, agent: Agent, store: Store): Promise<{ id: string; pageTitle: string } | null> {
+  try {
+    const open = await store.rpc("tasks_open_as", { p_owner: agent.owner_id, p_limit: 200 });
+    return (open as any[]).find((t) => fold(t.text) === fold(words)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function fold(value: unknown): string {
+  return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[.!\u2026\s]+$/g, "").trim();
+}
+
 /// Where a to-do with no page goes: the agent's project, else the person's top-level
-/// \u201cTareas\u201d page, as the app's own chat does, made the first time.
+/// \u201cTareas\u201d page, as Jot does, made the first time.
 async function tasksPage(agent: Agent, run: Run, store: Store): Promise<string> {
   if (agent.write_root) return agent.write_root;
   const top = await store.rpc("page_tree_as", { p_owner: agent.owner_id, p_root: null, p_depth: 1 });

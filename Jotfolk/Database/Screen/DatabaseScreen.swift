@@ -2,6 +2,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 import SwiftUI
+import SwiftData
 
 /// A database, whole: its rows in all the room there is, with the tools and its views below.
 /// No page around it.
@@ -67,18 +68,25 @@ private struct DatabaseWorkspace: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
-                .clipped()
-            Theme.line.frame(height: 0.5)
-            if model.spot != nil {
-                CellWritingBar(model: model, rows: written(rows, view), columns: columns(view))
-            } else if model.isCapturing {
-                CaptureBar(model: model, onOpen: open)
-            } else if model.isPicking {
-                PickedBar(model: model, rows: rows) { choosing = $0 }
-            } else {
-                if canEdit { tools(view) }
-                tabs(view)
-            }
+                // The rows go on behind the glass, to the edge of the screen.
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    PageFoot {
+                        if model.spot != nil {
+                            CellWritingBar(model: model, rows: written(rows, view), columns: columns(view))
+                        } else if model.isCapturing {
+                            CaptureBar(model: model, onOpen: open)
+                        } else if model.isPicking {
+                            PickedBar(model: model, rows: rows) { choosing = $0 }
+                        } else {
+                            if canEdit { tools(view) }
+                            HStack(spacing: Theme.Space.s) {
+                                tabs(view)
+                                Spacer(minLength: 0)
+                                if canEdit, view?.type != .form { newButton(view) }
+                            }
+                        }
+                    }
+                }
         }
         .background(Theme.page)
         .animation(reduceMotion ? nil : Theme.Motion.standard, value: isUntouched)
@@ -181,11 +189,11 @@ private struct DatabaseWorkspace: View {
     @ViewBuilder
     private func nothing(_ view: ViewDefinition?) -> some View {
         if model.isFinding, !model.query.isEmpty {
-            Text("Nothing with “\(model.query)”").font(.system(size: 15)).foregroundStyle(Theme.graphite)
+            Text("Nothing with “\(model.query)”").font(.system(size: Theme.Size.control)).foregroundStyle(Theme.graphite)
         } else if let view, view.settings.filterCount > 0, !model.database.liveRows.isEmpty {
             VStack(spacing: Theme.Space.m) {
-                Text("The filters hide every row").font(.system(size: 15)).foregroundStyle(Theme.graphite)
-                Button("Edit Filters") { showsFilters = true }.font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.accent).buttonStyle(.pressable)
+                Text("The filters hide every row").font(.system(size: Theme.Size.control)).foregroundStyle(Theme.graphite)
+                Button("Edit Filters") { showsFilters = true }.font(.system(size: Theme.Size.control, weight: .medium)).foregroundStyle(Theme.accent).buttonStyle(.pressable)
             }
         }
     }
@@ -204,7 +212,7 @@ private struct DatabaseWorkspace: View {
             GlyphIcon(.searchSoft, size: 18, weight: GlyphStroke.control).foregroundStyle(Theme.graphite)
             TextField("Find in Database", text: $model.query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 16))
+                .font(.system(size: Theme.Size.control))
                 .focused($isFinding)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
@@ -213,7 +221,7 @@ private struct DatabaseWorkspace: View {
                 Text(verbatim: "\(count)").font(.footnote).monospacedDigit().foregroundStyle(Theme.graphite).contentTransition(.numericText())
             }
             Button("Done") { model.isFinding = false; model.query = "" }
-                .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.accent).buttonStyle(.plain)
+                .font(.system(size: Theme.Size.control, weight: .semibold)).foregroundStyle(Theme.accent).buttonStyle(.plain)
         }
         .padding(.horizontal, Theme.Space.l)
         .frame(height: 48)
@@ -224,46 +232,36 @@ private struct DatabaseWorkspace: View {
     private func tools(_ view: ViewDefinition?) -> some View {
         let config = view?.settings ?? ViewConfig()
         let type = view?.type ?? .table
-        return HStack(spacing: 0) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 2) {
-                    tool(.undo, "Undo") { model.undo() }.disabled(!model.canUndo).opacity(model.canUndo ? 1 : 0.35)
-                    tool(.redo, "Redo") { model.redo() }.disabled(!model.canRedo).opacity(model.canRedo ? 1 : 0.35)
-                    divider
-                    if type == .form {
-                        tool(.settings, "Form Settings") { showsFilters = true }
-                    } else {
-                        tool(.filter, "Filter", count: config.filterCount) { showsFilters = true }
-                        sortTool(view, config)
-                        if [.table, .board, .list].contains(type) { groupTool(view, config) }
-                        tool(.list, "Properties", count: config.hidden.count) { showsFields = true }
-                        divider
-                        tool(.searchSoft, "Find") { find() }
-                        if [.table, .board, .calendar].contains(type) { tool(.checkCircle, "Select") { model.pick() } }
-                        if [.table, .calendar].contains(type) { tintTool(view, config) }
-                        if type == .table {
-                            tool(.menu, "Tall Rows", isOn: config.isTall == true) { model.update(view) { $0.isTall = config.isTall == true ? nil : true } }
-                        }
-                    }
+        return GlassRow {
+            tool(.undo, "Undo") { model.undo() }.disabled(!model.canUndo).opacity(model.canUndo ? 1 : 0.35)
+            tool(.redo, "Redo") { model.redo() }.disabled(!model.canRedo).opacity(model.canRedo ? 1 : 0.35)
+            GlassRowLine()
+            if type == .form {
+                tool(.settings, "Form Settings") { showsFilters = true }
+            } else {
+                tool(.filter, "Filter", count: config.filterCount) { showsFilters = true }
+                sortTool(view, config)
+                if [.table, .board, .list].contains(type) { groupTool(view, config) }
+                tool(.list, "Properties", count: config.hidden.count) { showsFields = true }
+                GlassRowLine()
+                tool(.searchSoft, "Find") { find() }
+                if [.table, .board, .calendar].contains(type) { tool(.checkCircle, "Select") { model.pick() } }
+                if [.table, .calendar].contains(type) { tintTool(view, config) }
+                if type == .table {
+                    tool(.menu, "Tall Rows", isOn: config.isTall == true) { model.update(view) { $0.isTall = config.isTall == true ? nil : true } }
                 }
-                .padding(.horizontal, Theme.Space.s)
             }
-            .scrollIndicators(.hidden)
-            if type != .form { newButton(view) }
         }
-        .frame(height: 50)
     }
-
-    private var divider: some View { Theme.line.frame(width: 1, height: 20).padding(.horizontal, 5) }
 
     private func face(_ glyph: Glyph, isOn: Bool = false, count: Int = 0) -> some View {
         GlyphIcon(glyph, size: 20, weight: GlyphStroke.control)
             .foregroundStyle(isOn || count > 0 ? Theme.accent : Theme.ink2)
-            .frame(width: 42, height: 40)
-            .background(isOn || count > 0 ? Theme.accentWash : .clear, in: .rect(cornerRadius: 11))
+            .frame(width: 42, height: 38)
+            .background(isOn || count > 0 ? Theme.accentWash : .clear, in: .capsule)
             .overlay(alignment: .topTrailing) {
                 if count > 0 {
-                    Text(verbatim: "\(count)").font(.system(size: 10, weight: .bold)).monospacedDigit().foregroundStyle(Theme.accent).padding(4)
+                    Text(verbatim: "\(count)").font(.system(size: Theme.Size.micro, weight: .bold)).monospacedDigit().foregroundStyle(Theme.accent).padding(4)
                 }
             }
             .contentShape(.rect)
@@ -347,14 +345,13 @@ private struct DatabaseWorkspace: View {
         } label: {
             GlyphIcon(.plus, size: 21, weight: 2)
                 .foregroundStyle(Theme.onAccent)
-                .frame(width: 48, height: 38)
-                .background(Theme.accent, in: .capsule)
+                .frame(width: 60, height: 44)
                 .contentShape(.capsule)
         } primaryAction: {
             model.capture()
         }
-        .padding(.leading, Theme.Space.xs)
-        .padding(.trailing, Theme.Space.m)
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(Theme.accent).interactive(), in: .capsule)
         .accessibilityLabel(Text("New"))
     }
 
@@ -371,26 +368,26 @@ private struct DatabaseWorkspace: View {
 
     private func tabs(_ current: ViewDefinition?) -> some View {
         ScrollViewReader { proxy in
-            ScrollView(.horizontal) {
-                HStack(spacing: Theme.Space.xs) {
-                    ForEach(model.views) { view in tab(view, isOn: view.uuid == current?.uuid).id(view.uuid) }
-                    if canEdit {
-                        Menu {
-                            ForEach(DatabaseViewType.allCases, id: \.self) { type in
-                                Button { add(type) } label: { Label(type.title, glyph: type.glyph) }
-                            }
-                        } label: {
-                            GlyphIcon(.plus, size: 18, weight: GlyphStroke.control).foregroundStyle(Theme.graphite).frame(width: 40, height: 36).contentShape(.rect)
+            GlassRow(height: 44) {
+                ForEach(model.views) { view in tab(view, isOn: view.uuid == current?.uuid).id(view.uuid) }
+                if canEdit {
+                    Menu {
+                        ForEach(DatabaseViewType.allCases, id: \.self) { type in
+                            Button { add(type) } label: { Label(type.title, glyph: type.glyph) }
                         }
-                        .accessibilityLabel(Text("Add View"))
+                    } label: {
+                        GlyphIcon(.plus, size: 18, weight: GlyphStroke.control).foregroundStyle(Theme.ink2).frame(width: 38, height: 44).contentShape(.rect)
                     }
+                    .accessibilityLabel(Text("Add View"))
                 }
-                .padding(.horizontal, Theme.Space.m)
             }
-            .scrollIndicators(.hidden)
-            .onChange(of: current?.uuid) { _, id in if let id { withAnimation(Theme.Motion.quick) { proxy.scrollTo(id) } } }
+            .task(id: current?.uuid) {
+                guard let id = current?.uuid else { return }
+                // One just added has its place a moment later.
+                try? await Task.sleep(for: .milliseconds(60))
+                withAnimation(Theme.Motion.quick) { proxy.scrollTo(id, anchor: .center) }
+            }
         }
-        .frame(height: 44)
         .jfFeedback(.jfSelect, trigger: current?.uuid)
     }
 
@@ -398,13 +395,13 @@ private struct DatabaseWorkspace: View {
         let name = view.name.isEmpty ? String(localized: "Untitled") : view.name
         let label = HStack(spacing: 6) {
             GlyphIcon(view.type.glyph, size: 16, weight: GlyphStroke.control)
-            Text(verbatim: name).font(.system(size: 14, weight: isOn ? .semibold : .regular)).lineLimit(1)
+            Text(verbatim: name).font(.system(size: Theme.Size.label, weight: isOn ? .semibold : .regular)).lineLimit(1)
             if isOn, canEdit { GlyphIcon(.chevronDown, size: 11, weight: 2).opacity(0.5) }
         }
-        .foregroundStyle(isOn ? Theme.ink : Theme.graphite)
+        .foregroundStyle(isOn ? Theme.ink : Theme.ink2)
         .padding(.horizontal, 12)
         .frame(height: 34)
-        .background(isOn ? Theme.paper : .clear, in: .capsule)
+        .background(isOn ? Theme.inGlass : .clear, in: .capsule)
         .contentShape(.capsule)
         return Group {
             if isOn, canEdit {
