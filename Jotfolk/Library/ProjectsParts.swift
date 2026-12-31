@@ -37,6 +37,8 @@ enum ProjectsSort: String, CaseIterable, Identifiable {
     case manual
     case title
     case edited
+    case created
+    case kind
 
     var id: String { rawValue }
 
@@ -45,6 +47,8 @@ enum ProjectsSort: String, CaseIterable, Identifiable {
         case .manual: "Manual"
         case .title: "Name"
         case .edited: "Last Edited"
+        case .created: "Date Created"
+        case .kind: "Kind"
         }
     }
 
@@ -53,7 +57,15 @@ enum ProjectsSort: String, CaseIterable, Identifiable {
         case .manual: .gripVertical
         case .title: .type
         case .edited: .clock
+        case .created: .calendar
+        case .kind: .layoutList
         }
+    }
+
+    /// Edited, for a folder, is what's in it.
+    @MainActor
+    func sorted(_ pages: [Page], _ index: LibraryIndex) -> [Page] {
+        self == .edited ? pages.sorted { index[$0].last > index[$1].last } : sorted(pages)
     }
 
     func sorted(_ pages: [Page]) -> [Page] {
@@ -61,6 +73,25 @@ enum ProjectsSort: String, CaseIterable, Identifiable {
         case .manual: pages.sorted(by: Page.siblingOrder)
         case .title: pages.sorted { $0.displayTitle.localizedStandardCompare($1.displayTitle) == .orderedAscending }
         case .edited: pages.sorted { $0.updatedAt > $1.updatedAt }
+        case .created: pages.sorted { $0.createdAt > $1.createdAt }
+        case .kind: pages.sorted { ($0.kindOrder, $0.sortKey) < ($1.kindOrder, $1.sortKey) }
+        }
+    }
+}
+
+extension Page {
+    /// Pages of a kind together: written, lists, sheets, databases, drawings, code.
+    fileprivate var kindOrder: Int {
+        if kind == .database { return 3 }
+        if fileType != nil { return 6 }
+        switch madeAs {
+        case .document: return 0
+        case .paper, .deck: return 0
+        case .checklist: return 1
+        case .sheet: return 2
+        case .drawing: return 4
+        case .project: return 5
+        default: return 0
         }
     }
 }
@@ -303,7 +334,8 @@ struct ProjectsTree: View {
         guard let from = source.first else { return }
         let moved = nodes[from]
         let parent = moved.page.parent?.uuid
-        let siblings = nodes.indices.filter { nodes[$0].depth == moved.depth && nodes[$0].page.parent?.uuid == parent }
+        // What others shared stays where its owner put it.
+        let siblings = nodes.indices.filter { nodes[$0].depth == moved.depth && nodes[$0].page.parent?.uuid == parent && !PageRights.isSharedRoot(nodes[$0].page) }
         guard let fromIndex = siblings.firstIndex(of: from) else { return }
         let toIndex = siblings.filter { $0 < destination }.count
         withAnimation {
@@ -352,7 +384,7 @@ private struct ProjectsTreeRow: View {
             }
         }
         .jfArrival(arrival)
-        .tag(SidebarItem.page(page.uuid))
+        .tag(page.isFolder ? SidebarItem.folder(page.uuid) : .page(page.uuid))
         .listRowBackground(Color.clear)
         .listRowInsets(ProjectsRowMetrics.insets)
         .listRowSeparator(.hidden)
@@ -423,7 +455,7 @@ struct PagePeek: View {
         let excerpt = excerpt
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(spacing: Theme.Space.m) {
-                PageBadge(page: page, size: 38, radius: 11, plain: true)
+                PageBadge(page: page, size: 38, radius: Theme.Radius.control, plain: true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(page.displayTitle)
                         .font(.jfBody.weight(.semibold))

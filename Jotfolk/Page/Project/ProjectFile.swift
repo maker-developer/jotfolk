@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import JotfolkCore
 import JotfolkData
 import JotfolkDesign
@@ -120,7 +121,7 @@ private struct CodeFileSheet: ViewModifier {
                 .padding(.trailing, 14)
                 .padding(.vertical, 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.paper, in: .rect(cornerRadius: 16, style: .continuous))
+                .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
         } else {
             content
         }

@@ -134,7 +134,7 @@ public enum SchemaV1: VersionedSchema {
         /// Height in points; the width follows the page.
         public var height: Double = 320
         public var paperRaw: String = PaperStyle.dots.rawValue
-        /// PNG preview for the Mac, widgets and search.
+        /// PNG preview for the Mac and search.
         @Attribute(.externalStorage) public var thumbnail: Data?
         /// Text recognized from the handwriting (later phase).
         public var recognizedText: String = ""

@@ -57,7 +57,7 @@ private struct RecordingDot: View {
             .frame(width: 7, height: 7)
             .phaseAnimator(reduceMotion ? [1.0] : [1.0, 0.35]) { dot, opacity in
                 dot.opacity(opacity)
-            } animation: { _ in .easeInOut(duration: 0.8) }
+            } animation: { _ in Theme.Motion.gentle }
     }
 }
 

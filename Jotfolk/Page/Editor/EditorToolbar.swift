@@ -19,7 +19,7 @@ struct EditorToolbar: View {
                 }
                 bar(for: block)
             }
-            .animation(Theme.Motion.pop, value: editor.slash == nil)
+            .animation(Theme.Motion.lively, value: editor.slash == nil)
         } else if let table = editor.tableBeingEdited, let cell = editor.tableCell {
             HStack(spacing: 0) {
                 TableToolbarItems(block: table, cell: cell, editor: editor)
@@ -86,7 +86,7 @@ struct EditorToolbar: View {
 
     private func colorLabel(_ current: TextMarks) -> some View {
             Text("A")
-                .font(.system(size: 17, weight: .semibold, design: .serif))
+                .font(.system(size: Theme.Size.title, weight: .semibold, design: .serif))
                 .foregroundStyle(current.color?.ink ?? Theme.ink)
                 .frame(width: 22, height: 22)
                 .background(current.background?.fill ?? .clear, in: .rect(cornerRadius: Theme.Radius.small))
@@ -132,6 +132,7 @@ struct EditorToolbar: View {
             Button { editor.insertCanvas() } label: { Label("Canvas", glyph: .pencil) }
             Button { editor.insertTable() } label: { Label("Table", glyph: .table) }
             Button { editor.insertEquation() } label: { Label("Formula", glyph: .function) }
+            Button { editor.isPickingRecipe = true } label: { Label("Ready-made Function", glyph: .barChart) }
             Button { editor.insertDatabase(after: nil) } label: { Label("Database", glyph: .layoutList) }
             Button { editor.isPickingPDF = true } label: { Label("PDF", glyph: .fileText) }
             Button {
@@ -161,6 +162,11 @@ struct EditorToolbar: View {
                     RepeatMenuItems(block: block, editor: editor)
                 } label: {
                     Label("Repeat", glyph: .sync)
+                }
+                Menu {
+                    PriorityMenuItems(block: block, editor: editor)
+                } label: {
+                    Label("Priority", glyph: .flag)
                 }
                 Divider()
             }
@@ -212,7 +218,7 @@ struct EditorToolbar: View {
                             .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
                     }
                 }
-                .animation(Theme.Motion.pop, value: isOn)
+                .animation(Theme.Motion.lively, value: isOn)
         }
         .buttonStyle(.pressable)
         .jfFeedback(.jfSelect, trigger: isOn)
@@ -272,7 +278,7 @@ struct ColorMenuItems: View {
                     RoundedRectangle(cornerRadius: Theme.Radius.small).fill(color)
                     RoundedRectangle(cornerRadius: Theme.Radius.small).strokeBorder(Theme.line)
                 } else {
-                    Text("A").font(.system(size: 15, weight: .semibold, design: .serif)).foregroundStyle(color)
+                    Text("A").font(.system(size: Theme.Size.control, weight: .semibold, design: .serif)).foregroundStyle(color)
                 }
             }
             .frame(width: size.width, height: size.height)

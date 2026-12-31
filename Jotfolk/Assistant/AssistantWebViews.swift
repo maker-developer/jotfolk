@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import ImageIO
 import JotfolkCore
 import JotfolkData
@@ -67,9 +68,16 @@ struct GeneratedImageCard: View {
     let image: GeneratedImage?
     /// Width over height asked for, for the card that waits.
     var aspect: Double = 1
+    /// Where its button goes: over a chart or a code it would hide part of what they say.
+    var menu: MenuPlace = .corner
+    /// Its button is over white, whatever the screen's own light.
+    var isOnWhite = false
     let onOpen: (UUID) -> Void
 
+    enum MenuPlace { case corner, top, beside }
+
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var picture: CGImage?
     @State private var isMissing = false
@@ -98,9 +106,11 @@ struct GeneratedImageCard: View {
     static let radius: CGFloat = 20
     static let maxHeight: CGFloat = 380
 
-    init(image: GeneratedImage?, aspect: Double = 1, onOpen: @escaping (UUID) -> Void) {
+    init(image: GeneratedImage?, aspect: Double = 1, menu: MenuPlace = .corner, isOnWhite: Bool = false, onOpen: @escaping (UUID) -> Void) {
         self.image = image
         self.aspect = aspect
+        self.menu = menu
+        self.isOnWhite = isOnWhite
         self.onOpen = onOpen
     }
 
@@ -143,7 +153,17 @@ struct GeneratedImageCard: View {
         .jfFeedback(.jfSuccess, trigger: isRevealed) { _, revealed in revealed }
     }
 
+    @ViewBuilder
     private func pictureView(_ picture: CGImage, image: GeneratedImage) -> some View {
+        if menu == .beside {
+            HStack(alignment: .top, spacing: Theme.Space.s) {
+                whole(picture, image: image).frame(maxWidth: 210)
+                actions(image)
+            }
+        } else { whole(picture, image: image) }
+    }
+
+    private func whole(_ picture: CGImage, image: GeneratedImage) -> some View {
         let ratio = Double(picture.width) / Double(max(picture.height, 1))
         let moves = isSoft && !reduceMotion
         return Image(decorative: picture, scale: 1)
@@ -170,11 +190,14 @@ struct GeneratedImageCard: View {
                 RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
                     .strokeBorder(Theme.line.opacity(0.7))
             }
-            .overlay(alignment: .bottomTrailing) {
-                actions(image)
-                    .padding(Theme.Space.s + 2)
-                    .opacity(isSoft ? 0 : 1)
-                    .animation(.easeOut(duration: 0.3).delay(isRevealed && !reduceMotion ? 0.85 : 0), value: isRevealed)
+            .overlay(alignment: menu == .top ? .topTrailing : .bottomTrailing) {
+                if menu != .beside {
+                    actions(image)
+                        .environment(\.colorScheme, isOnWhite ? .light : colorScheme)
+                        .padding(Theme.Space.s + 2)
+                        .opacity(isSoft ? 0 : 1)
+                        .animation(.easeOut(duration: 0.3).delay(isRevealed && !reduceMotion ? 0.85 : 0), value: isRevealed)
+                }
             }
             .contentShape(.rect(cornerRadius: Self.radius))
             .onTapGesture { isViewing = true }
@@ -487,7 +510,7 @@ struct DebugPicture: View {
             Circle().fill(Color(red: 0.36, green: 0.55, blue: 0.86).opacity(0.45)).frame(width: 260).blur(radius: 46).offset(x: 110, y: -40)
             Circle().fill(Color(red: 0.95, green: 0.75, blue: 0.45).opacity(0.4)).frame(width: 220).blur(radius: 50).offset(x: 40, y: 120)
             Image(systemName: "heart")
-                .font(.system(size: 150, weight: .ultraLight))
+                .font(.system(size: Theme.Size.hero, weight: .ultraLight))
                 .foregroundStyle(Color(red: 0.55, green: 0.18, blue: 0.22).opacity(0.75))
         }
     }

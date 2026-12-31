@@ -94,6 +94,35 @@ public struct WebArticle: Equatable, Sendable {
         return parts
     }
 
+    /// What it says about a question, in its own order: a long page in little. Its beginning comes too,
+    /// which is where a page says what it's about. Nothing, when it isn't about that at all.
+    public func passages(about question: String, limit: Int = 1_600) -> String {
+        func words(_ text: String) -> [String] { text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).split { !$0.isLetter && !$0.isNumber }.map(String.init) }
+        let wanted = Set(words(question).filter { $0.count > 3 || Int($0) != nil })
+        let chunks = chunks().map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(900)) }
+        let scores = chunks.map { chunk -> Int in
+            let said = Set(words(chunk))
+            // A plural or another ending is the same word.
+            let hits = wanted.filter { one in said.contains { $0 == one || (one.count > 4 && $0.hasPrefix(one.prefix(one.count - 1))) } }.count
+            return hits * 10 + (hits > 0 && chunk.contains(where: \.isNumber) ? 3 : 0)
+        }
+        guard let best = scores.max(), best > 0 else { return "" }
+        func isHeading(_ index: Int) -> Bool { chunks[index].hasPrefix("##") }
+        /// Two loose words tell nothing by themselves; a price does.
+        func tells(_ index: Int) -> Bool { !isHeading(index) && (chunks[index].count > 30 || chunks[index].contains(where: \.isNumber)) }
+        let first = chunks.indices.first(where: tells)
+        var picked: Set<Int> = [], room = limit
+        for index in ([first].compactMap { $0 } + chunks.indices.sorted { (scores[$0], $1) > (scores[$1], $0) }) where !picked.contains(index) && tells(index) && (scores[index] > 0 || index == first) {
+            // It goes with what it's under.
+            let title = index > 0 && isHeading(index - 1) ? index - 1 : index
+            let size = (title...index).reduce(0) { $0 + chunks[$1].count + 1 }
+            guard size <= room else { continue }
+            picked.formUnion(title...index)
+            room -= size
+        }
+        return picked.sorted().map { chunks[$0] }.joined(separator: "\n")
+    }
+
     /// Each element as Markdown, with the space that follows it.
     private func chunks() -> [String] {
         var chunks: [String] = []

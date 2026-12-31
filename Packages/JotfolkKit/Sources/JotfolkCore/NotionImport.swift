@@ -716,12 +716,24 @@ enum ColumnGuess {
         return nil
     }
 
-    static func date(from text: String, format: String) -> Date? {
-        let start = text.components(separatedBy: " → ").first?.trimmingCharacters(in: .whitespaces) ?? text
+    /// Whether every value is a date written this way, with one formatter for them all.
+    static func reads(_ values: [String], as format: String) -> Bool {
+        let formatter = formatter(format)
+        return values.allSatisfy { date(from: $0, formatter) != nil }
+    }
+
+    private static func formatter(_ format: String) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: format.contains("'de'") ? "es_ES" : "en_US_POSIX")
         formatter.dateFormat = format
         formatter.isLenient = false
+        return formatter
+    }
+
+    static func date(from text: String, format: String) -> Date? { date(from: text, formatter(format)) }
+
+    private static func date(from text: String, _ formatter: DateFormatter) -> Date? {
+        let start = text.components(separatedBy: " → ").first?.trimmingCharacters(in: .whitespaces) ?? text
         guard let date = formatter.date(from: start) else { return nil }
         // Two-digit or out-of-range years mean the format doesn't fit.
         let year = Calendar(identifier: .gregorian).component(.year, from: date)

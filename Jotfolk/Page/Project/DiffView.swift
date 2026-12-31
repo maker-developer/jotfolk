@@ -8,10 +8,10 @@ import JotfolkDesign
 /// The tints of the lines: sage for what came in, rose for what went, both soft enough to read
 /// the code through.
 enum DiffInk {
-    static let added = Color.dynamic(light: 0x3F7D4E, dark: 0x8FCB98)
-    static let removed = Color.dynamic(light: 0xB0412E, dark: 0xF0927F)
-    static let addedWash = Color.dynamic(light: 0xE4F1E1, dark: 0x1F3324)
-    static let removedWash = Color.dynamic(light: 0xF8E3E0, dark: 0x3D2421)
+    static let added = Hue.leaf.text
+    static let removed = Hue.brick.text
+    static let addedWash = Hue.leaf.wash
+    static let removedWash = Hue.brick.wash
 }
 
 /// "+12 −3", in their colors.
@@ -122,7 +122,7 @@ private struct DiffLineRow: View {
                 .padding(.leading, CGFloat(min(indent, 40)) * Self.indentStep)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(.system(size: 12, design: .monospaced))
+        .font(.system(size: Theme.Size.note, design: .monospaced))
         .padding(.vertical, 1.5)
         .padding(.trailing, Theme.Space.s)
         .background(wash)
@@ -258,8 +258,8 @@ struct FileChangeSection: View {
             if isOpen {
                 DiffView(diff: change.diff)
                     .padding(.vertical, Theme.Space.xs)
-                    .background(Theme.paper, in: .rect(cornerRadius: 12, style: .continuous))
-                    .clipShape(.rect(cornerRadius: 12, style: .continuous))
+                    .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
+                    .clipShape(.rect(cornerRadius: Theme.Radius.control, style: .continuous))
                     .padding(.bottom, Theme.Space.s)
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .offset(y: -6)),

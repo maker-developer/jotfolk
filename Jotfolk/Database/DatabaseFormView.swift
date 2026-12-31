@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import JotfolkCore
 import JotfolkData
 import JotfolkDesign
@@ -271,7 +272,7 @@ struct DatabaseFormView: View {
         let row = withAnimation(Theme.Motion.quick) {
             repository.submitForm(view, to: database, title: title, values: values)
         }
-        Sounds.play(.send)
+        Sounds.play(.create)
         sent = row
         title = ""
         values = [:]

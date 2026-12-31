@@ -2,9 +2,8 @@ import SwiftUI
 import JotfolkDesign
 
 /// The chat's icons are Glyphfolk lines, like the rest of the app's controls: thin, in ink,
-/// with round ends. The assistant's screens still name them as Apple's symbols (and the
-/// suggestions a study writes keep those names), so each name maps to its glyph here; the few
-/// with none fall back to the symbol itself.
+/// with round ends. The assistant's screens still name them as Apple's symbols, so each
+/// name maps to its glyph here; the few with none fall back to the symbol itself.
 extension Glyph {
     init?(chatSymbol name: String) {
         switch name {

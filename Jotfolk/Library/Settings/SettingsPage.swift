@@ -1,59 +1,33 @@
 import SwiftUI
 import JotfolkDesign
 
-// The pieces every settings screen is made of (Account › Settings › …): a mark colored in at
-// the top with the screen's name and one line about it, then quiet groups of rows on the page.
-// Rows inside settings carry no colored badge: the color is the screen's mark, once.
+// The pieces every settings screen is made of (Account › Settings › …): its name in the bar and,
+// under it, quiet groups of rows on the page. Nothing is said twice: a line explains only what its
+// title can't, and the screen comes in with the push, not a second time by itself.
 
-/// A settings screen: its painted mark, title and line, then its groups.
+/// A settings screen: its name in the bar, then its groups.
 struct SettingsPage<Content: View>: View {
     private let title: LocalizedStringKey
-    private let summary: LocalizedStringKey?
-    private let ink: AccountInk
-    private let glyph: Glyph
     private let content: Content
 
-    init(_ title: LocalizedStringKey, summary: LocalizedStringKey? = nil, ink: AccountInk, glyph: Glyph,
-         @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
         self.title = title
-        self.summary = summary
-        self.ink = ink
-        self.glyph = glyph
         self.content = content()
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                VStack(alignment: .leading, spacing: Theme.Space.m) {
-                    InkMark(ink, glyph: glyph, size: 56)
-                        .padding(.bottom, Theme.Space.xxs)
-                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                        Text(title)
-                            .jfText(.heading1)
-                            .foregroundStyle(Theme.ink)
-                        if let summary {
-                            Text(summary)
-                                .font(.jfBody)
-                                .foregroundStyle(Theme.ink2)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-                .jfArrival(0)
-
-                VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    content
-                }
-                .jfArrival(1)
+                content
             }
             .frame(maxWidth: 560, alignment: .leading)
             .padding(.horizontal, Theme.Space.l)
-            .padding(.top, Theme.Space.s)
+            .padding(.top, Theme.Space.m)
             .padding(.bottom, Theme.Space.xxl)
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
         .background(Theme.page)
         .navigationTitle(title)
         #if os(iOS)

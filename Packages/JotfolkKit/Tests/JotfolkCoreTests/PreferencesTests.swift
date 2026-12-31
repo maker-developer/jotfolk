@@ -19,8 +19,7 @@ import Foundation
         #expect(account.weekStart == .system)
         #expect(account.reminderTime == .morning)
         #expect(!account.alarmByDefault)
-        #expect(account.showDoneInToday && account.reminders && account.autoEmptyTrash)
-        #expect(account.bellMentions && account.bellComments && account.bellAssignments)
+        #expect(account.showDoneInToday && account.reminders && account.agentNotices && account.autoEmptyTrash)
     }
 
     @Test func readsWhatIsStoredAndIgnoresJunk() {
@@ -29,13 +28,13 @@ import Foundation
         defaults.set(false, forKey: Preferences.Key.haptics)
         defaults.set("monday", forKey: Preferences.Key.weekStart)
         defaults.set("07:30", forKey: Preferences.Key.reminderTime)
-        defaults.set(false, forKey: Preferences.Key.bellComments)
+        defaults.set(false, forKey: Preferences.Key.agentNotices)
         #expect(Preferences.Device(defaults).appearance == .dark)
         #expect(!Preferences.Device(defaults).haptics)
         let account = Preferences.Account(defaults)
         #expect(account.weekStart == .monday)
         #expect(account.reminderTime == ReminderTime(hour: 7, minute: 30))
-        #expect(!account.bellComments)
+        #expect(!account.agentNotices)
 
         defaults.set("purple", forKey: Preferences.Key.appearance)
         defaults.set("25:99", forKey: Preferences.Key.reminderTime)

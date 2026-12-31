@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import JotfolkCore
 import JotfolkData
 import JotfolkDesign
@@ -64,7 +65,7 @@ struct DatabaseEmbedBlockView: View {
             if let target, target.trashedAt == nil, target.database != nil {
                 Button { appModel.open(target) } label: {
                     HStack(spacing: Theme.Space.s) {
-                        PageIconView(target.icon, size: 18)
+                        PageGlyph(page: target, size: 20)
                             .foregroundStyle(Theme.graphite)
                         Text(target.displayTitle)
                             .jfText(.heading3)

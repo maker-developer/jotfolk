@@ -7,7 +7,8 @@ import JotfolkCore
 
 /// Takes the text out of PDFs and photos on the device, for Jot to read. A PDF gives its own
 /// text; pages without any (scans) and photos go through text recognition, which also reads
-/// clear handwriting. Nothing is uploaded: only the text Jot reads goes to the model.
+/// clear handwriting. Only the text goes to the model; a photo sent in a thread isn't read here, it's
+/// looked at (`ChatFiles`).
 nonisolated enum DocumentReader {
     /// Pages with fewer characters than this are treated as scans and recognized.
     private static let scanThreshold = 25
@@ -20,6 +21,7 @@ nonisolated enum DocumentReader {
             switch kind {
             case .pdf: await readPDF(data, id: id, name: name, progress: progress)
             case .photo: await readPhoto(data, id: id, name: name)
+            case .file: JotDocument(id: id, name: name, kind: .file, pages: OfficeFiles.parts(data, name: name).map(clean))
             // Audio is transcribed with AI (AITranscription), never read from bytes here.
             case .audio: JotDocument(id: id, name: name, kind: .audio, pages: [])
             }

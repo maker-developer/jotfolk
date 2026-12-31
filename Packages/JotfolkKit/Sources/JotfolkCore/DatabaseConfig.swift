@@ -41,6 +41,8 @@ public struct PropertyConfig: Codable, Equatable, Sendable {
     public var rollup: RollupConfig?
     /// Unique ID properties: the letters before the number ("TASK" for TASK-12).
     public var idPrefix: String?
+    /// Number properties: how the numbers are drawn (`nil` = as they are).
+    public var number: NumberLook?
 
     public init(options: [PropertyOption] = []) {
         self.options = options
@@ -437,6 +439,14 @@ public struct ViewConfig: Codable, Equatable, Sendable {
     /// Forms: the questions that must be answered, by property id (`DatabaseField.title` for
     /// the title).
     public var formRequired: [UUID]?
+    /// Tables: how wide each column is, by property id, when it isn't the usual width.
+    public var widths: [String: Double]?
+    /// The status or select property whose colours the rows take.
+    public var tint: UUID?
+    /// Tables: rows with room for three lines.
+    public var isTall: Bool?
+    /// Boards: the number each column adds up in its header.
+    public var boardTotal: UUID?
 
     /// How many conditions the view has, groups included.
     public var filterCount: Int {
@@ -495,6 +505,9 @@ public struct ViewConfig: Codable, Equatable, Sendable {
         setCalculation(nil, for: property)
         if endProperty == property { endProperty = nil }
         if chartValue == property { chartValue = nil }
+        if tint == property { tint = nil }
+        if boardTotal == property { boardTotal = nil }
+        widths?[property.uuidString] = nil
     }
 }
 

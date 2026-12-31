@@ -57,17 +57,6 @@ for i, f in enumerate([1046.5, 1318.5, 1568.0, 2093.0]):
     place(s, note*(0.8+0.07*i), i*0.085)
 save('dayDone', s, 0.75)
 
-# Send: a short airy whoosh rising in pitch.
-n = int(SR*0.24)
-s = bandnoise(n, 500, 3200)*np.sin(np.linspace(0,np.pi,n))**1.5
-save('send', s, 0.55)
-
-# Jot replied: two warm bell notes, G5 then C6.
-s = np.zeros(int(SR*0.75))
-place(s, bell(784.0, 0.6, tau=0.3), 0)
-place(s, bell(1046.5, 0.6, tau=0.35)*0.9, 0.11)
-save('reply', lowpass(s, 5000), 0.6)
-
 # Jot made something: a round "pop".
 x = t(0.12)
 f = 260 + 700*np.exp(-x/0.018)

@@ -10,6 +10,8 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
     case offline
     /// Today's allowance is used up.
     case allowanceUsed
+    /// The limit the person gave it for a day is reached.
+    case limitReached
     /// Jotfolk's server, or the AI service behind it, is busy or down.
     case unavailable
     /// The conversation is longer than the server takes.
@@ -27,10 +29,12 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
             String(localized: "The assistant needs an internet connection.")
         case .allowanceUsed:
             String(localized: "You've used today's assistant allowance. It renews at \(Self.nextUTCMidnight).")
+        case .limitReached:
+            String(localized: "This agent has reached its limit for today. Raise it in its details, or wait until tomorrow.")
         case .unavailable:
             String(localized: "The assistant isn't available right now. Try again in a minute.")
         case .tooLong:
-            String(localized: "This conversation is too long. Start a new one.")
+            String(localized: "This is too much at once. Ask for it in parts.")
         case .server(let message):
             message
         }
@@ -43,6 +47,9 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
         let next = utc.nextDate(after: .now, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) ?? .now
         return next.formatted(date: .omitted, time: .shortened)
     }
+
+    /// A bad moment of the network or the service: worth trying again.
+    var isPassing: Bool { self == .offline || self == .unavailable || self == .empty }
 
     /// True when the model refused the thinking settings (some models can't think).
     var isAboutThinking: Bool {

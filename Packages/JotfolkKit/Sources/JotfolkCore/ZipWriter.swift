@@ -12,7 +12,11 @@ public struct ZipWriter: Sendable {
     private var folders = Set<String>()
     private let stamp: (time: UInt16, date: UInt16)
 
-    public init(date: Date = .now, calendar: Calendar = Calendar(identifier: .gregorian)) {
+    /// Whether folders get entries of their own (Office files go without).
+    private let listsFolders: Bool
+
+    public init(date: Date = .now, calendar: Calendar = Calendar(identifier: .gregorian), listsFolders: Bool = true) {
+        self.listsFolders = listsFolders
         stamp = Self.dosStamp(date, calendar: calendar)
     }
 
@@ -21,7 +25,7 @@ public struct ZipWriter: Sendable {
         let parts = path.split(separator: "/").map(String.init)
         guard !parts.isEmpty else { return }
         var folder = ""
-        for part in parts.dropLast() {
+        for part in listsFolders ? parts.dropLast() : [] {
             folder += part + "/"
             if folders.insert(folder).inserted { addEntry(folder, Data()) }
         }

@@ -18,7 +18,7 @@ nonisolated enum AITranscription {
 
     /// The model used: the best one the key listed, else OpenAI's current transcriber.
     static var model: String {
-        UserDefaults.standard.string(forKey: AssistantModelChoice.transcriptionKey) ?? "gpt-4o-transcribe"
+        UserDefaults.standard.string(forKey: OpenAICatalog.transcriptionKey) ?? "gpt-4o-transcribe"
     }
 
     struct Transcript: Sendable {

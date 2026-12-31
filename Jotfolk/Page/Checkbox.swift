@@ -10,6 +10,8 @@ struct Checkbox: View {
     @State private var progress: CGFloat
     /// A ring of ink that spreads out and fades when the task is checked.
     @State private var ripple: CGFloat = 1
+    /// A splash of watercolor that spreads behind the box and dries away.
+    @State private var splash: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(isChecked: Bool) {
@@ -20,7 +22,7 @@ struct Checkbox: View {
     var body: some View {
         let fill = min(1, progress * 2.2)
         ZStack {
-            RoundedRectangle(cornerRadius: Theme.Radius.tag)
+            RoundedRectangle(cornerRadius: Theme.Radius.small)
                 .stroke(Theme.ink, lineWidth: 1.5)
                 .scaleEffect(1 + ripple * 0.9)
                 .opacity(0.4 * (1 - ripple))
@@ -31,21 +33,39 @@ struct Checkbox: View {
                 .opacity(fill)
             RoundedRectangle(cornerRadius: Theme.Radius.small)
                 .strokeBorder(isChecked ? Theme.ink : Theme.ink2, lineWidth: 1.5)
+            // The check, laid with a brush: a broad soft stroke and a crisp one inside it.
+            HandCheck()
+                .trim(from: 0, to: max(0, (progress - 0.25) / 0.75))
+                .stroke(Theme.page.opacity(0.45), style: StrokeStyle(lineWidth: 3.4, lineCap: .round, lineJoin: .round))
+                .padding(3.5)
             HandCheck()
                 .trim(from: 0, to: max(0, (progress - 0.25) / 0.75))
                 .stroke(Theme.page, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 .padding(3.5)
         }
         .frame(width: 18, height: 18)
+        // Behind, not among them: larger than the box, it would stretch it to its own size.
+        .background {
+            InkBlob(variant: 2)
+                .fill(InkPaint.sage.fill.opacity(0.75))
+                .frame(width: 30, height: 26)
+                .scaleEffect(0.4 + splash * 0.9)
+                .rotationEffect(.degrees(Double(splash) * 25))
+                .blur(radius: 0.6 + splash * 2.5)
+                .opacity(splash < 1 ? Double(1 - splash) : 0)
+                .allowsHitTesting(false)
+        }
         .onChange(of: isChecked) { _, checked in
             if reduceMotion {
                 progress = checked ? 1 : 0
             } else if checked {
-                withAnimation(Theme.Motion.draw) { progress = 1 }
+                withAnimation(Theme.Motion.standard) { progress = 1 }
                 ripple = 0
-                withAnimation(Theme.Motion.ripple.delay(0.12)) { ripple = 1 }
+                withAnimation(Theme.Motion.gentle.delay(0.12)) { ripple = 1 }
+                splash = 0
+                withAnimation(Theme.Motion.gentle.delay(0.05)) { splash = 1 }
             } else {
-                withAnimation(Theme.Motion.leave) { progress = 0 }
+                withAnimation(Theme.Motion.quick) { progress = 0 }
             }
         }
         .jfFeedback(trigger: isChecked) { _, checked in checked ? .jfDone : .jfSelect }
@@ -126,7 +146,7 @@ private struct AnimatedStrike: ViewModifier {
                 if reduceMotion || !on {
                     progress = on ? 1 : 0
                 } else {
-                    withAnimation(Theme.Motion.draw.delay(0.08)) { progress = 1 }
+                    withAnimation(Theme.Motion.standard.delay(0.08)) { progress = 1 }
                 }
             }
     }

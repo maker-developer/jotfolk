@@ -19,6 +19,24 @@
         }
       }
     },
+    "NSCalendarsFullAccessUsageDescription": {
+      "comment": "Calendar permission prompt",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Jotfolk shows the events of your calendar next to your tasks. If you ask them, your agents read those days or add an event; otherwise nothing leaves your device."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk muestra los eventos de tu calendario junto a tus tareas. Si se lo pides, tus agentes leen esos días o añaden un evento; si no, nada sale de tu dispositivo."
+          }
+        }
+      }
+    },
     "NSCameraUsageDescription": {
       "comment": "Camera permission prompt",
       "extractionState": "extracted_with_value",
@@ -26,13 +44,13 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Jotfolk uses the camera to add photos of the board, slides or documents to your pages."
+            "value": "Jotfolk uses the camera to take photos for your pages, or to send to Jot and your agents."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jotfolk usa la cámara para añadir a tus páginas fotos de la pizarra, diapositivas o documentos."
+            "value": "Jotfolk usa la cámara para hacer fotos para tus páginas o para enviarlas a Jot y a tus agentes."
           }
         }
       }
@@ -44,13 +62,13 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Jotfolk uses the microphone when you dictate a message to the assistant."
+            "value": "Jotfolk uses the microphone when you dictate to Jot or call it."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jotfolk usa el micrófono cuando le dictas un mensaje al asistente."
+            "value": "Jotfolk usa el micrófono cuando le dictas a Jot o le llamas."
           }
         }
       }
@@ -69,6 +87,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jotfolk convierte en texto lo que le dictas al asistente."
+          }
+        }
+      }
+    },
+    "NSFaceIDUsageDescription": {
+      "comment": "Face ID permission prompt",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Jotfolk asks for your face before it uses or shows a password you keep in it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk pide tu cara antes de usar o enseñar una contraseña que guardas en él."
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "comment": "Location permission prompt",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Jotfolk uses where you are to find what's near you when you ask for it. It looks only then, and never in the background."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk usa dónde estás para encontrar lo que tienes cerca cuando lo pides. Solo lo mira en ese momento, nunca de fondo."
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk shows your latest photos when you add one to a message for Jot or an agent."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk te enseña tus últimas fotos cuando añades una a un mensaje para Jot o un agente."
           }
         }
       }

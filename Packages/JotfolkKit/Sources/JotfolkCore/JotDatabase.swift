@@ -165,8 +165,12 @@ public struct DatabaseEdit: Codable, Hashable, Sendable {
     /// The rows it changed, as they were before its first change.
     public var previous: [RowSnapshot] = []
 
+    /// The rows it moved to the Trash, and the columns whose name it changed, with the one they had.
+    public var trashedRows: [UUID]?
+    public var renamed: [UUID: String]?
+
     public init() {}
 
     public var changedRows: Int { previous.filter { !addedRows.contains($0.rowID) }.count }
-    public var isEmpty: Bool { addedRows.isEmpty && addedProperties.isEmpty && changedRows == 0 }
+    public var isEmpty: Bool { addedRows.isEmpty && addedProperties.isEmpty && changedRows == 0 && trashedRows?.isEmpty != false && renamed?.isEmpty != false }
 }

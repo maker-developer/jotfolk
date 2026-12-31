@@ -1,0 +1,104 @@
+{
+  "fill-specializations" : [
+    {
+      "value" : {
+        "linear-gradient" : [
+          "srgb:0.36078,0.61569,1.00000,1.00000",
+          "srgb:0.16863,0.37255,0.82745,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance" : "dark",
+      "value" : {
+        "linear-gradient" : [
+          "srgb:0.17647,0.35686,0.72157,1.00000",
+          "srgb:0.07451,0.18039,0.41961,1.00000"
+        ]
+      }
+    }
+  ],
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "fill-specializations" : [
+            {
+              "value" : {
+                "solid" : "srgb:0.16863,0.23137,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "srgb:0.30196,0.35686,1.00000,1.00000"
+              }
+            }
+          ],
+          "glass" : true,
+          "image-name" : "jot.svg",
+          "name" : "Jot"
+        }
+      ],
+      "name" : "Jot",
+      "shadow" : {
+        "kind" : "layer-color",
+        "opacity" : 0.5
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.2
+      }
+    },
+    {
+      "layers" : [
+        {
+          "fill" : {
+            "solid" : "srgb:0.40392,0.41569,0.44314,1.00000"
+          },
+          "glass" : false,
+          "image-name" : "dots.svg",
+          "name" : "Dots",
+          "opacity" : 0.55
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Dots",
+      "shadow" : {
+        "kind" : "none",
+        "opacity" : 0.5
+      },
+      "specular" : false,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    },
+    {
+      "layers" : [
+        {
+          "fill" : {
+            "solid" : "srgb:1.00000,1.00000,1.00000,1.00000"
+          },
+          "glass" : true,
+          "image-name" : "sheet.svg",
+          "name" : "Sheet"
+        }
+      ],
+      "name" : "Sheet",
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.4
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}

@@ -11,7 +11,9 @@ final class PublishStore {
     /// Slugs by page, as the server last said.
     private(set) var slugs: [UUID: String] = [:]
 
-    @ObservationIgnored private var loadedAt: Date?
+    private var loadedAt: Date?
+    /// Whether the server has said which there are.
+    var isLoaded: Bool { loadedAt != nil }
     @ObservationIgnored private var updates: [UUID: Task<Void, Never>] = [:]
 
     /// How long after a change the copy is made again, so a burst of typing is one update.
@@ -59,7 +61,11 @@ final class PublishStore {
         updates[page]?.cancel()
         updates[page] = nil
         if let slug = slugs[page] {
-            _ = try? await SharingClient.send { PublishingAPI.remove($0, accessToken: $1, slug: slug) }
+            // The copy goes before the page's name does: without its name nobody could take it
+            // away, and its link would go on opening it. One that's already gone is fine.
+            do {
+                _ = try await SharingClient.send { PublishingAPI.remove($0, accessToken: $1, slug: slug) }
+            } catch SyncFailure.server(let code, _) where code == 400 || code == 404 {}
         }
         _ = try await SharingClient.send { PublishingAPI.stop($0, accessToken: $1, page: page) }
         slugs[page] = nil

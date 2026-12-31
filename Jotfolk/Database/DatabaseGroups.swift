@@ -2,6 +2,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 import SwiftUI
+import SwiftData
 
 // MARK: - Groups
 
@@ -91,14 +92,14 @@ struct GroupHeader: View {
             if calendar.isDateInToday(date) { return String(localized: "Today") }
             if calendar.isDateInTomorrow(date) { return String(localized: "Tomorrow") }
             if calendar.isDateInYesterday(date) { return String(localized: "Yesterday") }
-            return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+            return date.formatted(.written.weekday(.wide).day().month(.wide))
         case .week:
             if calendar.isDate(date, equalTo: .now, toGranularity: .weekOfYear) { return String(localized: "This Week") }
-            return String(localized: "Week of \(date.formatted(.dateTime.day().month(.abbreviated)))")
+            return String(localized: "Week of \(date.formatted(.written.day().month(.abbreviated)))")
         case .month:
-            return date.formatted(.dateTime.month(.wide).year())
+            return date.formatted(.written.month(.wide).year())
         case .year:
-            return date.formatted(.dateTime.year())
+            return date.formatted(.written.year())
         }
     }
 }
@@ -170,6 +171,13 @@ struct CalculationCell: View {
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
+    /// What a money or share column adds up to, drawn like its numbers.
+    private func money(_ result: FormulaValue, _ function: RollupFunction) -> String? {
+        guard let look = database.property(column)?.settings.number, look.style == .currency || look.style == .percent,
+              [.sum, .average, .median, .min, .max, .range].contains(function), case .number(let number) = result else { return nil }
+        return look.text(number)
+    }
+
     var body: some View {
         let function = view?.settings.calculation(for: column)
         Menu {
@@ -190,10 +198,13 @@ struct CalculationCell: View {
                         .font(.jfLabel)
                         .foregroundStyle(Theme.graphite)
                     let percent = database.property(column)?.settings.rollup?.function.isPercent == true
-                    Text(function.text(of: repository.calculate(function, of: column, in: rows, database: database), percentColumn: percent))
+                    let result = repository.calculate(function, of: column, in: rows, database: database)
+                    Text(verbatim: money(result, function) ?? function.text(of: result, percentColumn: percent))
                         .font(.jfSecondary.monospacedDigit())
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .layoutPriority(1)
                 } else {
                     Text("Calculate")
                         .font(.jfLabel)

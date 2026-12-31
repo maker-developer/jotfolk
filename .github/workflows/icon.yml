@@ -1,0 +1,79 @@
+name: Icon
+
+# The app icon, checked with Apple's own tools: actool compiles it as Xcode does, and ictool (Icon
+# Composer's command line) draws it in every appearance, with the real Liquid Glass. Only when the
+# icon changes; the drawings are kept as the run's artifact, and printed small in the log.
+on:
+  push:
+    paths:
+      - 'Jotfolk/Resources/AppIcon.icon/**'
+      - 'brand/icon/**'
+      - 'scripts/generate_app_icon.py'
+      - '.github/workflows/icon.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: icon-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  icon:
+    name: Compile and draw the app icon
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest
+      - name: The icon is what the script writes
+        run: |
+          python3 scripts/generate_app_icon.py
+          git diff --exit-code -- Jotfolk/Resources/AppIcon.icon brand/icon
+      - name: Compile it for iOS and macOS, as Xcode does
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          for platform in iphoneos macosx; do
+            mkdir -p "out/compiled/$platform"
+            xcrun actool Jotfolk/Resources/AppIcon.icon Jotfolk/Resources/Assets.xcassets \
+              --compile "out/compiled/$platform" --platform "$platform" --minimum-deployment-target 26.0 \
+              --app-icon AppIcon --output-partial-info-plist "out/compiled/$platform/partial.plist" \
+              --output-format human-readable-text --errors --warnings --notices | tee "out/compiled/$platform/actool.txt"
+            cat "out/compiled/$platform/partial.plist"
+          done
+      - name: Draw every appearance with ictool
+        run: |
+          mkdir -p out/renders
+          ICTOOL="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
+          ls "$(dirname "$ICTOOL")"
+          "$ICTOOL" --help 2>&1 | tee out/ictool-help.txt || true
+          for icon in Jotfolk/Resources/AppIcon.icon brand/icon/alternatives/*.icon; do
+            name=$(basename "$icon" .icon)
+            for appearance in Light Dark TintedLight TintedDark ClearLight ClearDark; do
+              "$ICTOOL" "$icon" --export-preview iOS "$appearance" 1024 1024 1 "out/renders/$name-iOS-$appearance.png" \
+                || echo "could not draw $name $appearance"
+            done
+          done
+          "$ICTOOL" Jotfolk/Resources/AppIcon.icon --export-preview macOS Light 1024 1024 1 out/renders/AppIcon-macOS-Light.png || true
+          "$ICTOOL" Jotfolk/Resources/AppIcon.icon --export-preview macOS Dark 1024 1024 1 out/renders/AppIcon-macOS-Dark.png || true
+          ls -la out/renders
+          test -s out/renders/AppIcon-iOS-Light.png
+      - name: Print the drawings small, for where the artifact can't be downloaded
+        run: |
+          mkdir -p out/small
+          for f in out/renders/AppIcon-iOS-*.png out/renders/*-iOS-Light.png out/renders/*-iOS-Dark.png; do
+            sips -Z 512 "$f" --out "out/small/$(basename "$f")" >/dev/null
+          done
+          cp out/compiled/iphoneos/AppIcon60x60@2x.png out/small/compiled-AppIcon60x60@2x.png || true
+          for f in out/small/*.png; do
+            echo "::group::$(basename "$f")"
+            echo "BEGIN $(basename "$f")"
+            base64 -i "$f" -b 76
+            echo "END $(basename "$f")"
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: icon
+          path: out

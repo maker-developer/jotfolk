@@ -4,8 +4,6 @@ import JotfolkDesign
 
 /// Deleting the account, for good: what goes, and a word to type so it can't happen by a slip.
 /// The server deletes first; only then is the account's data erased from this device.
-/// Laid out like Account, on white with paper rows, under one quiet painted mark
-/// (`AccountInk.swift`).
 struct DeleteAccountSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var typed = ""
@@ -23,33 +21,18 @@ struct DeleteAccountSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    // One quiet mark: the bin, colored in rose, landing without a splash.
-                    VStack(alignment: .leading, spacing: Theme.Space.m) {
-                        InkMark(.rose, glyph: .trash, splashes: false)
-                            .padding(.bottom, Theme.Space.xs)
-                        VStack(alignment: .leading, spacing: Theme.Space.s) {
-                            Text("Delete Account")
-                                .jfText(.heading1)
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        if let email = CloudAccount.shared.email {
+                            Text(verbatim: email)
+                                .font(.jfHeading3)
                                 .foregroundStyle(Theme.ink)
-                                .accessibilityAddTraits(.isHeader)
-                            Text("This deletes your account and everything in it: your pages, your conversations with the assistant and your templates. It can't be undone.")
-                                .font(.jfBody)
-                                .foregroundStyle(Theme.ink2)
-                                .fixedSize(horizontal: false, vertical: true)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
                         }
-                    }
-                    .jfArrival(0)
-
-                    if let email = CloudAccount.shared.email {
-                        AccountGroup {
-                            AccountRow(title: Text(verbatim: email)) {
-                                AccountBadge(.user, .mist)
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel(Text("Account"))
-                        .accessibilityValue(Text(verbatim: email))
-                        .jfArrival(1)
+                        Text("This deletes your account and everything in it: your pages, your conversations with the assistant and your templates. It can't be undone.")
+                            .font(.jfBody)
+                            .foregroundStyle(Theme.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
                     VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -84,7 +67,6 @@ struct DeleteAccountSheet: View {
                                 .transition(.opacity)
                         }
                     }
-                    .jfArrival(2)
 
                     Button(role: .destructive, action: delete) {
                         // Words, not a spinner, while the server works.
@@ -97,7 +79,6 @@ struct DeleteAccountSheet: View {
                     .controlSize(.large)
                     .disabled(!isConfirmed || isWorking)
                     .padding(.top, Theme.Space.s)
-                    .jfArrival(3)
                 }
                 .padding(Theme.Space.xl)
                 .frame(maxWidth: 560, alignment: .leading)
@@ -110,8 +91,6 @@ struct DeleteAccountSheet: View {
             .navigationTitle(Text("Delete Account"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            // The heading on the page says it; the bar keeps only Cancel.
-            .toolbar(removing: .title)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -56,26 +56,28 @@ public struct JotPlan: Codable, Hashable, Sendable {
 
     /// The whole job's budget: every answer of it counts against the same one. It grows with
     /// the plan, so a job of many pieces has the room it needs, up to a cap.
-    public static let jobSteps = 20
-    public static let jobTokens = 120_000
-    public static let maxJobSteps = 40
-    public static let maxJobTokens = 240_000
+    /// Wide enough to end what was asked without stopping to ask for more; these stop only a job
+    /// that goes in circles.
+    public static let jobSteps = 60
+    public static let jobTokens = 400_000
+    public static let maxJobSteps = 120
+    public static let maxJobTokens = 800_000
     /// The safety net on cost: every token read and written, the context sent each call included.
-    public static let jobTotalTokens = 1_500_000
+    public static let jobTotalTokens = 8_000_000
     /// The room the person's next message gives once, after the budget ran out.
-    public static let extensionSteps = 10
-    public static let extensionTokens = 80_000
-    public static let extensionTotalTokens = 500_000
+    public static let extensionSteps = 40
+    public static let extensionTokens = 300_000
+    public static let extensionTotalTokens = 3_000_000
     public static let maxExtensions = 1
 
     /// The steps a plan of so many pieces may use: about three calls a piece (write it, check
     /// it, fix it) and a few to look around first.
     public static func jobSteps(for pieces: Int) -> Int {
-        min(maxJobSteps, max(jobSteps, 8 + 3 * pieces))
+        min(maxJobSteps, max(jobSteps, 20 + 6 * pieces))
     }
 
     public static func jobTokens(for pieces: Int) -> Int {
-        min(maxJobTokens, max(jobTokens, 40_000 + 15_000 * pieces))
+        min(maxJobTokens, max(jobTokens, 100_000 + 50_000 * pieces))
     }
 
     public var stepAllowance: Int { Self.jobSteps(for: steps.count) + (extensions ?? 0) * Self.extensionSteps }
@@ -184,7 +186,7 @@ public struct JotPlan: Codable, Hashable, Sendable {
     /// What goes back to the model: where it is, to keep it on track.
     public var response: JSONValue {
         guard let current else {
-            return ["ok": true, "note": "Every step is done. Check the result against the request, then answer in one to three short sentences."]
+            return ["ok": true, "note": "Every step is done. Check the result against the request, then answer: in the format they asked for, or else in one to three short sentences."]
         }
         let left = steps.filter { $0.status == .pending || $0.status == .doing }.count
         return [
@@ -239,6 +241,132 @@ public struct JotPlan: Codable, Hashable, Sendable {
     ]
 }
 
+/// What had been said just before a request, for those that mean little by themselves.
+public struct JotBefore: Equatable, Sendable {
+    /// The last thing they'd said.
+    public var words: String
+    /// What they'd been asked, when the answer to that ended in a question.
+    public var question: String?
+
+    public init(words: String = "", answer: String = "") {
+        self.words = words
+        let last = answer.split(whereSeparator: \.isNewline).last { !$0.allSatisfy(\.isWhitespace) }.map(String.init) ?? ""
+        question = last.contains("?") ? String(last.suffix(300)) : nil
+    }
+
+    /// From what has been said on a call, a line each: “They: …” and “You: …”.
+    public init(call said: String) {
+        let lines = said.split(separator: "\n").map(String.init)
+        func last(_ who: String) -> String { lines.last { $0.hasPrefix(who) }.map { String($0.dropFirst(who.count)) } ?? "" }
+        self.init(words: last("They: "), answer: last("You: "))
+    }
+}
+
+/// What the person's own words say about how to work.
+public enum JotRequest {
+    /// Long enough to be a job of its own, not a word on the one under way.
+    public static func isNewJob(_ text: String) -> Bool { text.count > 240 }
+
+    /// They asked to be left out of it until it's done: nothing is asked but what's destructive.
+    public static func saysNotToAsk(_ text: String) -> Bool {
+        let words = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        return ["no me pidas", "no me preguntes", "no preguntes", "sin preguntar", "sin pedirme", "no pares", "no te detengas", "hasta terminar",
+                "don't ask", "don\u{2019}t ask", "do not ask", "without asking", "don't stop", "don\u{2019}t stop", "do not stop"].contains { words.contains($0) }
+    }
+
+    /// They asked, in so many words, for something to be thrown away: “bórrala”, “quita las páginas
+    /// vacías”. It goes to the Trash, where it's kept thirty days, so there's nothing left to ask. In a
+    /// long message it can be about anything, or be pasted text: then it's asked.
+    public static func asksToThrowAway(_ text: String) -> Bool { asks(text, throwing, thrown) }
+
+    /// The same said in two goes: “elimina” — “¿qué?” — “lo del clima”, “todavía queda una”, or a yes to
+    /// “¿la borro?”.
+    public static func asksToThrowAway(_ text: String, after before: JotBefore) -> Bool {
+        if asksToThrowAway(text) { return true }
+        let answer = SpokenAnswer.read(text)
+        guard answer != .no else { return false }
+        if answer != nil, let question = before.question, asksToThrowAway(question) { return true }
+        return asksToThrowAway(before.words) && (before.question != nil || goesOn(text))
+    }
+
+    /// They asked for pages to be put somewhere: “mueve las recetas a Cocina”, “organízame esto”.
+    public static func asksToArrange(_ text: String) -> Bool { asks(text, arranging, arranged) }
+
+    /// They asked for their to-dos to be changed, without saying each: “pasa las atrasadas a hoy”.
+    public static func asksToPlan(_ text: String) -> Bool {
+        asks(text, arranging + planning, arranged.union(planned)) && words(text).contains { word in tasks.contains { word.hasPrefix($0) } }
+    }
+
+    /// They asked for pages to be joined or split, or for a word to be another: “junta estas tres”,
+    /// “cambia Pepa por Marta en todo”.
+    public static func asksToReshape(_ text: String) -> Bool { asks(text, reshaping, reshaped) }
+
+    /// They asked for a page to be as it was: “recupera lo que tenía ayer”, “vuelve a la versión de antes”.
+    public static func asksToBringBack(_ text: String) -> Bool { asks(text, restoring, restored) }
+
+    /// They asked for something to be done each time something happens: “cuando se atrase una tarea,
+    /// pásala a mañana”, “cada vez que apunte un gasto…”. In a long message it can be pasted text.
+    public static func asksToWatch(_ text: String) -> Bool {
+        guard !isNewJob(text) else { return false }
+        let said = words(text)
+        return said.contains { watching.contains($0) } || zip(said, said.dropFirst()).contains { pair in eachTime.contains { $0 == pair } }
+    }
+
+    /// A few words that go on with what was just asked: “todavía queda una”, “esa también”.
+    public static func goesOn(_ text: String) -> Bool {
+        let words = words(text)
+        return !words.isEmpty && words.count <= 14 && words.contains { following.contains($0) }
+    }
+
+    /// They speak of pictures: the ones made before may be what they mean.
+    public static func speaksOfPictures(_ text: String) -> Bool {
+        words(text).contains { word in pictures.contains { word.hasPrefix($0) } }
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacingOccurrences(of: "\u{2019}", with: "'")
+            .split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
+    }
+
+    /// One of these verbs, and not to say no to it: “no la borres”, “sin mover nada”.
+    private static func asks(_ text: String, _ stems: [String], _ whole: Set<String>) -> Bool {
+        guard !isNewJob(text) else { return false }
+        let words = words(text)
+        return words.indices.contains { index in
+            (whole.contains(words[index]) || stems.contains { words[index].hasPrefix($0) }) && words[..<index].suffix(3).allSatisfy { !unwanted.contains($0) }
+        }
+    }
+
+    private static let pictures = ["imagen", "foto", "dibuj", "ilustra", "portada", "image", "photo", "pictur", "drawing", "drawn", "illustrat", "cover"]
+    private static let restoring = ["recuper", "restaur", "restabl", "revier", "revert", "deshac", "deshaz", "devuelv", "version", "restor", "undo", "roll", "recover"]
+    private static let restored: Set<String> = ["vuelve", "vuelva", "volver", "regresa", "regresar", "antes", "ayer", "before", "yesterday", "back"]
+    private static let throwing = ["borra", "borre", "borro", "elimin", "bota", "botes", "tirala", "tiralo", "deshazte", "deshacerte", "descarta", "delete", "deleting", "trash", "discard", "throw"]
+    private static let thrown: Set<String> = ["papelera", "quita", "quitala", "quitalo", "quitalas", "quitalos", "quitame", "quites", "quito", "quitar", "tira", "tiro", "tirar", "vacia", "vacio", "vaciar", "remove", "erase", "rid"]
+    private static let arranging = ["muev", "mover", "organi", "reorgani", "coloca", "clasifi", "agrupa", "acomod", "move", "moving", "arrange", "sort", "tidy"]
+    private static let arranged: Set<String> = ["ordena", "ordename", "ordenala", "ordenalo", "ordenalas", "ordenalos", "ordenar", "ordenes", "pasa", "pasala", "pasalo", "pasalas", "pasalos", "pasame", "pasar", "pases", "pon", "ponla", "ponlo", "ponlas", "ponlos", "poner", "mete", "metela", "metelo", "metelas", "metelos", "meter", "put", "group"]
+    private static let watching: Set<String> = ["cuando", "siempre", "vigila", "vigile", "vigilar", "pendiente", "atento", "atenta", "whenever", "when", "watch", "always"]
+    private static let eachTime = [("cada", "vez"), ("cada", "que"), ("en", "cuanto"), ("a", "medida"), ("every", "time"), ("each", "time"), ("as", "soon"), ("keep", "an"), ("si", "se"), ("if", "a")]
+    private static let planning = ["marca", "complet", "cambia", "cambie", "aplaz", "pospon", "reprogram", "reparte", "repart", "adelant", "termina", "tacha", "mark", "check", "finish", "reschedul", "postpon", "spread", "change"]
+    private static let planned: Set<String> = ["da", "dalas", "quita", "quitale", "quitales", "set"]
+    private static let reshaping = ["junta", "junte", "fusion", "combin", "unific", "divid", "separ", "trocea", "cambi", "reemplaz", "remplaz", "sustitu", "corrig", "corrij", "renombr", "merg", "join", "split", "replac", "chang", "swap", "renam", "substitut", "correct"]
+    private static let reshaped: Set<String> = ["une", "unelas", "unelos", "unir", "unas", "partela", "partelo", "partir"]
+    private static let tasks = ["tarea", "pendiente", "recordatorio", "atrasad", "vencid", "task", "todo", "to-do", "reminder", "overdue"]
+    private static let unwanted: Set<String> = ["no", "sin", "nunca", "ni", "don't", "dont", "not", "never", "without"]
+    private static let following: Set<String> = ["queda", "quedan", "quedo", "quedaron", "falta", "faltan", "falto", "tambien", "otra", "otro", "otras", "otros", "demas", "esa", "ese", "esas", "esos", "esta", "este", "estas", "estos", "todas", "todos",
+                                                 "left", "also", "too", "that", "those", "these", "this", "other", "others", "rest", "all"]
+
+    /// Whether they named this to-do in what they asked: every word of it is in their message.
+    /// Long messages don't count, since they can carry pasted text.
+    public static func names(_ task: String, in request: String) -> Bool {
+        func words(_ text: String) -> Set<String> {
+            Set(text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                .split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        }
+        let wanted = words(task).filter { $0.count > 2 || $0.allSatisfy(\.isNumber) }
+        return !wanted.isEmpty && !isNewJob(request) && wanted.isSubset(of: words(request))
+    }
+}
+
 /// The brakes on one answer, counted by the app, not by the model: how many tool calls it
 /// made and how many new tokens it used, and the calls it already made, so it can't repeat one or
 /// keep appending to the same page instead of fixing what it wrote.
@@ -247,10 +375,10 @@ public struct JotPlan: Codable, Hashable, Sendable {
 /// instructions, tools and conversation are sent again with every call; counting them each time
 /// spent the budget in a handful of calls, whatever the job. They count only towards a safety net.
 public struct JotBudget: Sendable {
-    public static let maxSteps = 15
-    public static let maxTokens = 80_000
+    public static let maxSteps = 40
+    public static let maxTokens = 250_000
     /// The safety net on cost: everything one answer reads and writes, context included.
-    public static let maxTotalTokens = 900_000
+    public static let maxTotalTokens = 4_000_000
 
     public private(set) var steps = 0
     /// New tokens: written by the model or brought back by the tools.
@@ -259,6 +387,8 @@ public struct JotBudget: Sendable {
     public private(set) var totalTokens = 0
     private var lastInput: Int?
     private var seen: Set<String> = []
+    /// How many times each thing was looked at since something last changed.
+    private var looks: [String: Int] = [:]
     private var appended: Set<String> = []
     /// Set while the answer works on a job with a plan: the job's own budget, counted across its
     /// answers (its safety net included), decides when it ends. The repeat checks still apply.
@@ -278,7 +408,7 @@ public struct JotBudget: Sendable {
         let new = Self.newTokens(usage, after: lastInput)
         lastInput = usage.input
         tokens += new
-        totalTokens += max(0, usage.total)
+        totalTokens += max(0, usage.whole)
         return new
     }
 
@@ -295,6 +425,16 @@ public struct JotBudget: Sendable {
     /// adding a corrected copy instead of editing.
     public static let appendingTools: Set<String> = ["add_blocks", "insert_blocks"]
 
+    /// Tools that only look: what they say can have changed, and checking is doing it again.
+    static func onlyLooks(_ name: String) -> Bool {
+        ["project_tree", "work_out", "recall", "their_calendar"].contains(name) || ["read_", "list_", "search_", "find_", "look_"].contains { name.hasPrefix($0) }
+    }
+    /// What a hand does over again: go back to a place, press the same button twice.
+    static let handTools: Set<String> = ["open_place", "press_button", "use_browser", "sign_in"]
+
+    /// The work is about to be checked: everything can be looked at afresh.
+    public mutating func lookAgain() { looks = [:] }
+
     /// Counts a call, or says why it is refused. `target` is the page it writes to, if any.
     public mutating func admit(_ name: String, args: JSONValue, target: String?) -> String? {
         if Self.freeTools.contains(name) { return nil }
@@ -302,6 +442,22 @@ public struct JotBudget: Sendable {
             return "This answer's budget is used up (\(steps) steps, \(tokens) new tokens). Make no more calls: say in two or three sentences what is done and what is left, so the person can say “continue”."
         }
         let key = name + "|" + Self.canonical(args)
+        if Self.onlyLooks(name) {
+            // Twice with nothing changed in between is enough: a third would be going round in circles.
+            guard looks[key, default: 0] < 2 else {
+                return "You have looked at exactly this twice and nothing has changed since: it says the same. Go on with what you know."
+            }
+            looks[key, default: 0] += 1
+            // Having read the page again, what's added next isn't a blind second copy.
+            if name == "read_page" { appended = [] }
+            steps += 1
+            return nil
+        }
+        looks = [:]
+        if Self.handTools.contains(name) {
+            steps += 1
+            return nil
+        }
         if seen.contains(key) {
             return "You already made exactly this call in this answer; its result is above. Don't repeat it: read the page to check, and fix it with edit_block or write_page."
         }
@@ -317,7 +473,7 @@ public struct JotBudget: Sendable {
     }
 
     /// The arguments with their keys in a fixed order, so the same call reads the same.
-    static func canonical(_ value: JSONValue) -> String {
+    public static func canonical(_ value: JSONValue) -> String {
         switch value {
         case .object(let object):
             return "{" + object.keys.sorted().map { "\($0):" + canonical(object[$0]!) }.joined(separator: ",") + "}"
@@ -443,6 +599,64 @@ public enum ConversationBrief {
         return index > 0 ? index : nil
     }
 
+    /// The most a thread carries when it can't be folded: every message sends it whole again, so
+    /// what was read long ago is read again when it's needed instead.
+    public static let heaviest = 60_000
+
+    /// A history that's still too long loses the long results of its older turns, the oldest
+    /// first: what a page said then can be read again. Every call keeps its result.
+    public static func lighten(_ history: [JSONValue], to limit: Int = heaviest, sparing: Int = 6) -> [JSONValue] {
+        var history = history, size = size(of: history)
+        for index in history.indices.dropLast(sparing) {
+            guard size > limit else { break }
+            guard case .object(var turn) = history[index], let parts = turn["parts"]?.arrayValue else { continue }
+            let before = (try? history[index].data().count) ?? 0
+            turn["parts"] = .array(parts.map { part in
+                guard case .object(var object) = part, case .object(var result)? = object["functionResponse"],
+                      let response = result["response"], ((try? response.data().count) ?? 0) > 600 else { return part }
+                result["response"] = ["trimmed": "This result is no longer kept. Read it again if you need it."]
+                object["functionResponse"] = .object(result)
+                return .object(object)
+            })
+            history[index] = .object(turn)
+            size += ((try? history[index].data().count) ?? 0) - before
+        }
+        return history
+    }
+
+    /// What of a browser's answer is the page's own.
+    private static let pageKeys: Set<String> = ["page_says", "title", "address", "page_alert", "tabs"]
+
+    /// What the browser showed long ago is of no use, and it can be the person's own (a bank, a
+    /// mailbox): only the last views stay, and none once the answer is over.
+    public static func forgetViews(_ history: [JSONValue], of tools: Set<String>, keeping: Int) -> [JSONValue] {
+        var history = history, left = keeping
+        for index in history.indices.reversed() {
+            guard case .object(var turn) = history[index], let parts = turn["parts"]?.arrayValue else { continue }
+            var isChanged = false
+            let kept = parts.reversed().map { part -> JSONValue in
+                guard case .object(var object) = part, case .object(var result)? = object["functionResponse"], let name = result["name"]?.stringValue, tools.contains(name),
+                      case .object(var response)? = result["response"], !Self.pageKeys.isDisjoint(with: response.keys) else { return part }
+                let isView = response["page_says"] != nil
+                if left > 0 {
+                    if isView { left -= 1 }
+                    return part
+                }
+                if isView { response["seen"] = "What the page said isn't kept. Read it again if you need it." }
+                // Its title, its address or an alert can carry a code or a name as well as its words.
+                for key in Self.pageKeys { response[key] = nil }
+                result["response"] = .object(response)
+                object["functionResponse"] = .object(result)
+                isChanged = true
+                return .object(object)
+            }
+            guard isChanged else { continue }
+            turn["parts"] = .array(kept.reversed())
+            history[index] = .object(turn)
+        }
+        return history
+    }
+
     /// The older turns as plain text for the model that writes the brief.
     public static func transcript(_ turns: [JSONValue], limit: Int = 60_000) -> String {
         var lines: [String] = []
@@ -451,6 +665,8 @@ public enum ConversationBrief {
             for part in turn["parts"]?.arrayValue ?? [] {
                 if let text = part["text"]?.stringValue, !text.isEmpty, part["thought"]?.boolValue != true {
                     lines.append("\(who): \(text)")
+                } else if part["photo"] != nil {
+                    lines.append("\(who): (a photo)")
                 } else if let call = part["functionCall"] {
                     let args = (try? (call["args"] ?? [:]).data()).flatMap { String(data: $0, encoding: .utf8) } ?? ""
                     lines.append("Jot used \(call["name"]?.stringValue ?? "a tool") \(args.prefix(400))")
@@ -465,8 +681,8 @@ public enum ConversationBrief {
     }
 
     public static let instructions = """
-    You keep the memory of a long conversation between a person and Jot, a notes and study \
-    assistant. Write a brief that lets Jot carry on without the old messages, in the person's \
+    You keep the memory of a long thread between a person and Jot, the agent of a notes and study \
+    app. Write a brief that lets Jot carry on without the old messages, in the person's \
     language, with these headings and short bullet points under each: Goal, Decided, Done \
     (pages and to-dos made or changed, by title), Pending, Preferences (how the person likes \
     things). Merge the earlier brief, if any, with what happened since. Keep names, numbers, \

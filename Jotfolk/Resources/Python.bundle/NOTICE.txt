@@ -1,0 +1,4 @@
+Python in Jotfolk, unmodified:
+Pyodide 314.0.8, Mozilla Public License 2.0, https://github.com/pyodide/pyodide
+CPython, Python Software Foundation License 2
+NumPy 2.4.6, pandas 3.0.2, BSD 3-Clause; python-dateutil 2.9.0, Apache 2.0 / BSD; pytz 2026.1, six 1.17.0, MIT

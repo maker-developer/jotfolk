@@ -4,23 +4,26 @@
 // runs no other wake holds, and carries each forward for about a minute and a half, in the
 // background, so the caller isn't kept waiting. See supabase/migrations/20261227120000_agents.sql.
 //
-// Secrets: OPENAI_API_KEY (the account that pays for the agents' work). The model is fixed
-// here (see MODEL): agents run many steps, so they think with a model that costs little.
+// Secrets: META_API_KEY, OPENAI_API_KEY and ANTHROPIC_API_KEY (the accounts that pay for the agents' work).
+// The person picks the model for all their agents in the app (see _shared/models.ts).
 
+import Anthropic from "npm:@anthropic-ai/sdk@1.24.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { BASES, pick, type ClaudeClient, type Service } from "../_shared/models.ts";
+import { placeOf } from "../_shared/photos.ts";
+import { draw, markOf, shapeOf } from "../_shared/pictures.ts";
 import { advance, OpenAIError, type Engine } from "./engine.ts";
-import type { Agent, Run } from "./prompt.ts";
+import { becauseOf, splitRequest } from "./app.ts";
+import { muse } from "./muse.ts";
+import { spokenOn, stoppedAt, type Agent, type Run, aboutPerson, KNOWN_RECORD } from "./prompt.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const secretKey = readKey("SUPABASE_SECRET_KEYS") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
-const openAIKey = Deno.env.get("OPENAI_API_KEY") ?? "";
-/// GPT-6 Luna: good at tools and long work, at a fraction of Astra's and Sol's price. Not read
-/// from a secret on purpose, so a typo there can't make every run cost many times more.
-const MODEL = "gpt-6-luna";
-const model = MODEL;
-/// The pictures agents make, with the same model the app's chat uses.
-const IMAGE_MODEL = "gpt-image-1";
+const keys: Record<Service, string> = { meta: Deno.env.get("META_API_KEY") ?? "", openai: Deno.env.get("OPENAI_API_KEY") ?? "", claude: Deno.env.get("ANTHROPIC_API_KEY") ?? "" };
+const has = (service: Service) => keys[service] !== "";
+/// For runs begun before there was a choice, and if no model has its key.
+const model = "gpt-6-luna";
 
 /// How long one wake works: the platform ends a function after 150 s.
 const WAKE_MS = 115_000;
@@ -51,10 +54,11 @@ function same(a: string, b: string): boolean {
   return diff === 0;
 }
 
-async function openai(method: "GET" | "POST", path: string, body?: unknown): Promise<any> {
-  const response = await fetch(`https://api.openai.com/v1${path}`, {
+/// OpenAI's Responses, and Meta's, which speak the same.
+const responses = (service: "openai" | "meta") => async (method: "GET" | "POST", path: string, body?: unknown): Promise<any> => {
+  const response = await fetch(`${BASES[service]}${path}`, {
     method,
-    headers: { "Authorization": `Bearer ${openAIKey}`, "Content-Type": "application/json" },
+    headers: { "Authorization": `Bearer ${keys[service]}`, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(40_000),
   });
@@ -69,7 +73,7 @@ async function openai(method: "GET" | "POST", path: string, body?: unknown): Pro
     throw new OpenAIError(json?.error?.message ?? `HTTP ${response.status}`, response.status);
   }
   return json;
-}
+};
 
 async function must<T>(query: PromiseLike<{ data: T; error: any }>): Promise<T> {
   const { data, error } = await query;
@@ -77,9 +81,37 @@ async function must<T>(query: PromiseLike<{ data: T; error: any }>): Promise<T> 
   return data;
 }
 
+/// Anthropic's errors as the engine reads them: with their status, to know which to try again.
+function anthropic(): ClaudeClient {
+  const client = new Anthropic({ apiKey: keys.claude });
+  return {
+    beta: { messages: { stream(body, options) {
+      const stream = client.beta.messages.stream(body, options);
+      return {
+        [Symbol.asyncIterator]: () => stream[Symbol.asyncIterator](),
+        async finalMessage() {
+          try {
+            return await stream.finalMessage();
+          } catch (error) {
+            if (error instanceof Anthropic.APIError && typeof error.status === "number") throw new OpenAIError(error.message, error.status);
+            throw error;
+          }
+        },
+      };
+    } } },
+  };
+}
+
 const env: Engine = {
   model,
-  openai,
+  ...(has("claude") ? { claude: anthropic() } : {}),
+  ...(has("meta") ? { meta: muse(responses("meta"), (ms) => new Promise((resolve) => setTimeout(resolve, ms))) } : {}),
+  async modelFor(owner) {
+    const { data } = await admin.from("profiles").select("ai_model").eq("id", owner).limit(1);
+    const picked = pick((data as any[] | null)?.[0]?.ai_model, has);
+    return picked ? { service: picked.service, model: picked.model } : { service: "openai", model };
+  },
+  openai: responses("openai"),
   now: () => Date.now(),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   rpc: (name, args) => must(admin.rpc(name, args)),
@@ -122,38 +154,51 @@ const env: Engine = {
   async addStep(run, step) {
     await must(admin.from("agent_steps").insert({ run_id: run.id, owner_id: run.owner_id, ...step }));
   },
+  async photos(owner, hashes) {
+    const places = hashes.map((hash) => placeOf(owner, hash)).filter((place) => place !== null);
+    const { data, error } = await admin.storage.from("user-files").createSignedUrls(places, 86_400);
+    if (error) console.error("photos", error.message);
+    return (data ?? []).flatMap((one) => one.signedUrl && !one.error ? [one.signedUrl] : []);
+  },
   async history(run) {
     const rows = await must(
-      admin.from("agent_runs").select("trigger,request,summary,error,status")
-        .eq("agent_id", run.agent_id).neq("id", run.id).in("status", ["done", "failed"])
+      admin.from("agent_runs").select("trigger,request,summary,error,status,created_at,did:state->did")
+        .eq("agent_id", run.agent_id).neq("id", run.id).in("status", ["done", "failed", "stopped"])
+        // One that stayed quiet isn't in the thread: it would take the place of what they've said.
+        .eq("quiet", false)
         .order("created_at", { ascending: false }).limit(8),
     );
-    return (rows as any[]).reverse().flatMap((past) => {
-      const asked = String(past.request ?? "").trim()
+    // What was said on calls is part of the same conversation, in its place. Without the table yet, there were none.
+    const { data: calls } = await admin.from("agent_calls").select("lines,created_at").eq("agent_id", run.agent_id).order("created_at", { ascending: false }).limit(3);
+    const all = [...(rows as any[]), ...((calls as any[] | null) ?? [])].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    return all.flatMap((past) => {
+      if (past.lines) return spokenOn(past.lines);
+      const { words, app } = splitRequest(past.request);
+      const asked = becauseOf(past.request) || words || (app?.photos ? `(They sent ${app.photos.length} photo${app.photos.length === 1 ? "" : "s"}, without words.)` : null)
         || (past.trigger === "schedule" ? "(Scheduled run) Do your task now." : "Do your task now.");
-      const replied = String(past.summary ?? (past.error ? `(I couldn't finish: ${past.error})` : "")).trim().slice(0, 3000);
+      const replied = (past.status === "stopped" ? stoppedAt(past.did) : String(past.summary ?? (past.error ? `(I couldn't finish: ${past.error})` : ""))).trim().slice(0, 3000);
       return replied ? [{ role: "user", content: asked }, { role: "assistant", content: replied }] : [];
     });
   },
+  async about(owner) {
+    const [profile, known] = await Promise.all([
+      admin.from("profiles").select("display_name").eq("id", owner).limit(1),
+      admin.from("sync_records").select("facts:data->facts").eq("user_id", owner).eq("kind", "conversation").eq("id", KNOWN_RECORD).eq("deleted", false).limit(1),
+    ]);
+    return aboutPerson((profile.data as any[] | null)?.[0]?.display_name, (known.data as any[] | null)?.[0]?.facts);
+  },
+  async spentToday(run) {
+    return Number(await must(admin.rpc("agent_spent", { p_agent: run.agent_id, p_except: run.id }))) || 0;
+  },
   async makeImage(owner, prompt, shape) {
-    const size = shape === "portrait" ? "1024x1536" : shape === "landscape" ? "1536x1024" : "1024x1024";
-    const made = await fetch("https://api.openai.com/v1/images/generations", {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${openAIKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: IMAGE_MODEL, prompt, size, n: 1, quality: "medium", output_format: "jpeg" }),
-      signal: AbortSignal.timeout(120_000),
-    });
-    const json: any = await made.json().catch(() => null);
-    if (!made.ok) throw new Error(`The picture couldn't be made: ${json?.error?.message ?? made.status}`);
-    const base64 = json?.data?.[0]?.b64_json;
-    if (typeof base64 !== "string") throw new Error("The picture couldn't be made this time.");
+    const { base64, prompt: drawn } = await draw(prompt, shapeOf(shape), keys, await markOf(owner));
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     const hash = [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
     const file = `${owner.toLowerCase()}/${hash}`;
     const { error } = await admin.storage.from("user-files").upload(file, bytes, { contentType: "application/octet-stream", upsert: true });
     if (error) throw new Error(`The picture couldn't be kept: ${error.message}`);
-    return { file, prompt: json?.data?.[0]?.revised_prompt ?? prompt };
+    return { file, prompt: drawn };
   },
   agents: {
     async list(owner) {
@@ -169,6 +214,9 @@ const env: Engine = {
       const rows = await must(admin.from("agents").insert({ owner_id: owner, ...fields, next_run_at: next }).select("id,name"));
       return (rows as any[])[0];
     },
+    async updateSelf(owner, agent, fields) {
+      await must(admin.from("agents").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", agent).eq("owner_id", owner));
+    },
     async schedule(owner, agent, schedule) {
       const next = schedule ? await must(admin.rpc("agent_next_run", { p_schedule: schedule, p_after: new Date().toISOString() })) : null;
       await must(admin.from("agents").update({ schedule, next_run_at: next }).eq("id", agent).eq("owner_id", owner));
@@ -178,6 +226,7 @@ const env: Engine = {
       const busy = await must(admin.from("agent_runs").select("agent_id").eq("owner_id", owner).in("status", ["queued", "running", "waiting"]));
       if ((busy as any[]).some((r) => r.agent_id === agent)) throw new Error("That agent is already working. Check it later with check_agent.");
       if ((busy as any[]).length >= 4) throw new Error("Too many of the person's agents are working now. Try again when one finishes.");
+      if (await must(admin.rpc("agent_is_spent", { p_agent: agent }))) throw new Error("That agent has reached the most the person lets it use in a day. It can work again tomorrow, or if they raise its limit in its details.");
       const rows = await must(admin.from("agent_runs").insert({ agent_id: agent, owner_id: owner, trigger: "chat", request: request.slice(0, 4000) }).select("id"));
       return (rows as any[])[0];
     },
@@ -187,7 +236,7 @@ const env: Engine = {
       if (!run) return null;
       let question: string | null = null;
       if (run.status === "waiting") {
-        const asked = await must(admin.from("agent_steps").select("detail").eq("run_id", run.id).eq("kind", "question").order("created_at", { ascending: false }).limit(1));
+        const asked = await must(admin.from("agent_steps").select("detail").eq("run_id", run.id).eq("kind", "question").not("tool", "like", "app.%").order("created_at", { ascending: false }).limit(1));
         question = (asked as any[])[0]?.detail ?? null;
       }
       return { status: run.status, summary: run.summary, error: run.error, question, finished_at: run.finished_at };
@@ -201,18 +250,18 @@ const env: Engine = {
 async function work(): Promise<void> {
   const deadline = Date.now() + WAKE_MS;
   await admin.rpc("agents_enqueue_due");
-  if (!openAIKey) {
+  if (!has("meta") && !has("openai") && !has("claude")) {
     // Nothing can think without the key: the runs say so instead of waiting for ever.
     const runs = await must(admin.rpc("agents_lease", { p_limit: 10, p_seconds: 60 }));
     for (const run of runs as Run[]) {
-      await env.addStep(run, { kind: "error", detail: "The agents aren't set up on the server yet (no OpenAI key).", failed: true });
-      await env.saveRun(run, { status: "failed", error: "The agents aren't set up on the server yet (no OpenAI key).", finished: true });
+      await env.addStep(run, { kind: "error", detail: "The agents aren't set up on the server yet (no key).", failed: true });
+      await env.saveRun(run, { status: "failed", error: "The agents aren't set up on the server yet (no key).", finished: true });
     }
     return;
   }
   // Keep taking runs while there's time: a run that ends early frees its place.
   const running = new Set<Promise<void>>();
-  while (Date.now() < deadline - 20_000) {
+  while (Date.now() < deadline - 55_000) {
     const room = AT_ONCE - running.size;
     if (room > 0) {
       const runs = await must(admin.rpc("agents_lease", { p_limit: room, p_seconds: Math.ceil((deadline - Date.now()) / 1000) + 30 }));
@@ -226,6 +275,14 @@ async function work(): Promise<void> {
     await Promise.race([...running, new Promise((resolve) => setTimeout(resolve, 3_000))]);
   }
   await Promise.allSettled(running);
+  // Work left half way goes on at once, not at the next minute. What another wake holds, or is
+  // letting the AI service rest, isn't left: waking for it would be waking for ever.
+  const { count } = await admin.from("agent_runs").select("id", { count: "exact", head: true }).in("status", ["queued", "running"])
+    .or(`lease_until.is.null,lease_until.lt."${new Date().toISOString()}"`);
+  if (count) {
+    const { error } = await admin.rpc("agents_wake");
+    if (error) console.error("wake again", error.message);
+  }
 }
 
 Deno.serve(async (request) => {

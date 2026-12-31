@@ -49,8 +49,8 @@ struct ComposerAddSheet: View {
                 if let currentPage {
                     row(Text(verbatim: currentPage), detail: "Use the page you have open", glyph: .fileText) { close(then: onCurrentPage) }
                 }
-                row(Text("Choose a Page"), detail: "Jot reads it before answering", glyph: currentPage == nil ? .fileText : .folder) { close(then: onChoosePage) }
-                row(Text("Files"), detail: "PDFs to read and summarize", glyph: .paperclip) { close(then: onFiles) }
+                row(Text("Choose a Page"), detail: "It's read before answering", glyph: currentPage == nil ? .fileText : .folder) { close(then: onChoosePage) }
+                row(Text("Files"), detail: "PDF, Word, PowerPoint, Excel…", glyph: .paperclip) { close(then: onFiles) }
             }
             .padding(.top, Theme.Space.s)
         }
@@ -68,12 +68,12 @@ struct ComposerAddSheet: View {
             VStack(spacing: Theme.Space.s) {
                 GlyphIcon(glyph, size: 26)
                 Text(title)
-                    .font(.system(size: 17))
+                    .font(.system(size: Theme.Size.title))
             }
             .foregroundStyle(Theme.ink)
             .frame(width: Self.tile, height: Self.tile)
-            .background(Theme.ink.opacity(0.05), in: .rect(cornerRadius: 30, style: .continuous))
-            .contentShape(.rect(cornerRadius: 30))
+            .background(Theme.ink.opacity(0.05), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+            .contentShape(.rect(cornerRadius: Theme.Radius.panel))
         }
         .buttonStyle(.pressable)
     }
@@ -86,7 +86,7 @@ struct ComposerAddSheet: View {
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     title
-                        .font(.system(size: 17))
+                        .font(.system(size: Theme.Size.title))
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                     Text(detail)
@@ -103,13 +103,10 @@ struct ComposerAddSheet: View {
         .buttonStyle(.pressableRow)
     }
 
-    /// Closes the sheet first, so what the action opens comes up over the chat.
-    private func close(then action: @escaping () -> Void) {
+    /// Says what was chosen and closes: whoever opened the sheet opens that when it's gone.
+    private func close(then action: () -> Void) {
+        action()
         dismiss()
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
-            action()
-        }
     }
 }
 
@@ -165,9 +162,9 @@ private struct RecentPhotoTile: View {
                 }
             }
             .frame(width: size, height: size)
-            .clipShape(.rect(cornerRadius: 30, style: .continuous))
+            .clipShape(.rect(cornerRadius: Theme.Radius.panel, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
                     .strokeBorder(Theme.ink.opacity(0.06), lineWidth: 0.75)
             }
         }

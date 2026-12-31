@@ -32,6 +32,9 @@ public struct PageExporter {
     public var databaseTable: (UUID) -> (title: String, table: TableContent)?
     /// The page's cover: a photo, or one of the app's colors as a CSS background.
     public var cover: Cover?
+    /// Where a block's picture or file goes, beside the page, for Markdown to point at it. Without
+    /// it, or when it answers nothing, they're only named.
+    public var attachment: ((Block) -> String?)?
 
     public enum Cover {
         case photo(data: Data, mime: String)
@@ -92,6 +95,15 @@ public struct PageExporter {
             let text = Self.markdownInline(block.plainText, rich: block.rich)
             let line: String
             var isList = false
+            if [.canvas, .image, .pdf, .file, .audio, .meeting].contains(block.type), let path = attachment?(block) {
+                let name = block.type == .canvas ? labels.handwriting : block.type == .image ? (text.isEmpty ? labels.photo : text) : block.asset?.filename ?? path
+                let address = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
+                if !lines.isEmpty, lines.last != "" { lines.append("") }
+                lines.append("\(pad)\(block.type == .image || block.type == .canvas ? "!" : "")[\(name)](\(address))")
+                previousWasList = false
+                if block.type == .meeting, !block.meeting.lines.isEmpty { lines += ["", block.meeting.lines.map { "> [\(Meeting.clock($0.at))] \($0.text)" }.joined(separator: "\n>\n")] }
+                continue
+            }
             switch block.type {
             case .paragraph: line = pad + text
             case .heading1: line = "## \(text)"
@@ -109,6 +121,7 @@ public struct PageExporter {
             case .code: line = "```\(block.effectiveCodeLanguage.fenceName)\n\(block.plainText)\n```"
             case .divider: line = "---"
             case .table: line = block.table.markdown
+            case .sheet: line = block.workbook.markdown()
             case .canvas: line = "*[\(labels.handwriting)]*"
             case .image: line = "*[\(labels.photo)]*"
             case .pdf: line = "*[\(labels.pdf): \(block.asset?.filename ?? "")]*"
@@ -129,7 +142,11 @@ public struct PageExporter {
             case .tableOfContents:
                 line = Self.headings(of: page).map { String(repeating: "  ", count: $0.level - 1) + "- " + $0.text }.joined(separator: "\n")
                 isList = true
-            case .columns, .columnBreak: continue
+            case .slide: line = block.slide.markdown
+            case .meeting:
+                guard !block.meeting.lines.isEmpty else { continue }
+                line = block.meeting.lines.map { "> [\(Meeting.clock($0.at))] \($0.text)" }.joined(separator: "\n>\n")
+            case .columns, .columnBreak, .paper, .deck: continue
             }
             // List items stay together; everything else gets a blank line around it.
             if !(isList && previousWasList), !lines.isEmpty, lines.last != "" { lines.append("") }
@@ -178,13 +195,17 @@ public struct PageExporter {
         body += "<h1 class=\"title\">\(Self.escape(title))</h1>\n"
         for (index, block) in blocks.enumerated() {
             let text = Self.htmlInline(block.plainText, rich: block.rich)
-            let indent = block.indent > 0 ? " style=\"margin-left:\(block.indent * 22)px\"" : ""
+            // On paper, a paragraph can be centered or at the right, and be a title that isn't the page's.
+            let look = block.paragraphLook, placed = look.align.map { "text-align:\($0.rawValue);" } ?? ""
+            let indent = block.indent > 0 || !placed.isEmpty ? " style=\"\(block.indent > 0 ? "margin-left:\(block.indent * 22)px;" : "")\(placed)\"" : ""
             switch block.type {
+            case .paragraph where look.role == .title: body += "<h1\(indent)>\(text)</h1>\n"
+            case .paragraph where look.role == .subtitle || look.role == .caption: body += "<p class=\"note\"\(indent)>\(text)</p>\n"
             case .paragraph:
                 body += text.isEmpty ? "" : "<p\(indent)>\(text)</p>\n"
-            case .heading1: body += "<h2>\(text)</h2>\n"
-            case .heading2: body += "<h3>\(text)</h3>\n"
-            case .heading3: body += "<h4>\(text)</h4>\n"
+            case .heading1: body += "<h2\(indent)>\(text)</h2>\n"
+            case .heading2: body += "<h3\(indent)>\(text)</h3>\n"
+            case .heading3: body += "<h4\(indent)>\(text)</h4>\n"
             case .bulleted, .toggle:
                 body += "<p class=\"item\"\(indent)><span class=\"marker\">\(block.indent % 2 == 0 ? "•" : "◦")</span>\(text)</p>\n"
             case .numbered:
@@ -199,6 +220,7 @@ public struct PageExporter {
             case .code: body += "<pre>\(Self.escape(block.plainText))</pre>\n"
             case .divider: body += "<hr>\n"
             case .table: body += Self.tableHTML(block.table)
+            case .sheet: body += Self.sheetHTML(block.workbook)
             case .image, .canvas:
                 if let picture = image(block) {
                     body += "<p><img src=\"data:\(picture.mime);base64,\(picture.data.base64EncodedString())\"></p>\n"
@@ -233,7 +255,15 @@ public struct PageExporter {
                 for heading in Self.headings(of: page) {
                     body += "<p class=\"toc\" style=\"margin-left:\((heading.level - 1) * 18)px\">\(Self.escape(heading.text))</p>\n"
                 }
-            case .columns, .columnBreak: break
+            case .slide:
+                // As it looks, with its words for whoever can't see it and for searching.
+                if block.slide.isHidden { continue }
+                if let picture = image(block) {
+                    body += "<p><img src=\"data:\(picture.mime);base64,\(picture.data.base64EncodedString())\" alt=\"\(Self.escape(block.slide.items.map(\.text).filter { !$0.isEmpty }.joined(separator: ". ")))\" style=\"width:100%\"></p>\n"
+                } else { body += Self.slideHTML(block.slide) }
+            // What was said stays with the person: this goes out to others, and only the notes do.
+            case .meeting: break
+            case .columns, .columnBreak, .paper, .deck: break
             }
         }
         if page.kind == .database, let database = databaseTable(page.uuid) { body += Self.tableHTML(database.table) }
@@ -297,7 +327,12 @@ public struct PageExporter {
             if piece.marks.contains(.strikethrough) { out = "<s>\(out)</s>" }
             if piece.marks.contains(.italic) { out = "<em>\(out)</em>" }
             if piece.marks.contains(.bold) { out = "<strong>\(out)</strong>" }
+            if piece.marks.contains(.underline) { out = "<u>\(out)</u>" }
+            if piece.marks.contains(.superscript) { out = "<sup>\(out)</sup>" }
+            if piece.marks.contains(.subscript) { out = "<sub>\(out)</sub>" }
             var style: [String] = []
+            if let size = piece.marks.size { style.append("font-size: \(size)pt") }
+            if let face = piece.marks.face { style.append("font-family: '\(face.name)', \(face.isSerif ? "serif" : "sans-serif")") }
             if let color = piece.marks.color { style.append("color: #\(Self.inkHex[color] ?? "37352F")") }
             if let background = piece.marks.background { style.append("background: #\(Self.fillHex[background] ?? "ECEAE6")") }
             if !style.isEmpty { out = "<span style=\"\(style.joined(separator: "; "))\">\(out)</span>" }
@@ -327,6 +362,36 @@ public struct PageExporter {
             html += "</tr>\n"
         }
         return html + "</table>\n"
+    }
+
+    /// A spreadsheet as one table per sheet, with its values worked out.
+    static func sheetHTML(_ workbook: Workbook) -> String {
+        var html = ""
+        for index in workbook.sheets.indices {
+            let rows = workbook.shownValues(sheet: index)
+            if workbook.sheets.count > 1 { html += "<h3>\(escape(workbook.sheets[index].name))</h3>\n" }
+            guard !rows.isEmpty else { continue }
+            html += "<table>\n"
+            for row in rows {
+                html += "<tr>" + row.map { "<td>\(escape($0))</td>" }.joined() + "</tr>\n"
+            }
+            html += "</table>\n"
+        }
+        return html
+    }
+
+    /// A slide's words, for whoever reads the presentation without its look.
+    static func slideHTML(_ slide: Slide) -> String {
+        var html = "<hr>\n"
+        for item in slide.items {
+            if let table = item.table { html += tableHTML(table); continue }
+            for paragraph in item.paragraphs where !paragraph.text.isEmpty {
+                let text = htmlInline(paragraph.text, rich: paragraph.rich)
+                html += item.role == .title ? "<h3>\(text)</h3>\n" : paragraph.marker == .none ? "<p>\(text)</p>\n"
+                    : "<p class=\"item\" style=\"margin-left:\(paragraph.level * 22)px\"><span class=\"marker\">•</span>\(text)</p>\n"
+            }
+        }
+        return html
     }
 
     /// Only web links become links: never `javascript:` or other schemes.

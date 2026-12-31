@@ -12,8 +12,6 @@ import AppKit
 extension Theme.Motion {
     /// A pen drawing a stroke: a quick start that slows into the end of the line.
     public static let ink = Animation.timingCurve(0.32, 0.0, 0.18, 1.0, duration: 0.62)
-    /// Something arriving with a small spring: a pill, a badge, a menu.
-    public static let pop = Animation.spring(duration: 0.36, bounce: 0.24)
     /// The time between items that arrive one after another.
     public static let stagger: Double = 0.035
     /// Items past this place in a group don't animate in (a long list shouldn't make you wait).
@@ -95,9 +93,14 @@ private struct Arrival: ViewModifier {
             .offset(y: shown || reduceMotion ? 0 : rise)
             .blur(radius: shown || reduceMotion || !blur ? 0 : 3)
             .onAppear {
-                guard !isIn, animates else { return }
+                guard !isIn else { return }
+                // Already there, whatever its place becomes later.
+                guard animates else {
+                    isIn = true
+                    return
+                }
                 let step = Double(max(index, 0)) * Theme.Motion.stagger
-                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Theme.Motion.standard.delay(step)) { isIn = true }
+                withAnimation(reduceMotion ? Theme.Motion.quick : Theme.Motion.standard.delay(step)) { isIn = true }
             }
     }
 }
@@ -150,12 +153,12 @@ extension SensoryFeedback {
     public static var jfSelect: SensoryFeedback { .selection }
     /// Something done: a task checked off, a sync that went through.
     public static var jfDone: SensoryFeedback { .impact(flexibility: .soft, intensity: 0.75) }
-    /// Something that needs a look: a conflict copy, a failure.
-    public static var jfHeadsUp: SensoryFeedback { .warning }
     /// Something made or finished that matters: a page imported, a change applied, a copy.
     public static var jfSuccess: SensoryFeedback { .success }
     /// A message leaving: a light tap, like a key.
     public static var jfSend: SensoryFeedback { .impact(weight: .light) }
+    /// An answer arriving: softer, like something set down beside you.
+    public static var jfReceive: SensoryFeedback { .impact(flexibility: .soft, intensity: 0.7) }
     /// Something the person has to fix before going on.
     public static var jfError: SensoryFeedback { .error }
 }

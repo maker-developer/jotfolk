@@ -26,6 +26,8 @@ public enum JSONValue: Hashable, Sendable {
         }
     }
 
+    public var numberValue: Double? { if case .number(let value) = self { value } else { nil } }
+
     public var intValue: Int? {
         switch self {
         case .number(let value): Int(value)
