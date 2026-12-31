@@ -196,7 +196,7 @@ nonisolated struct SlidePainter: @unchecked Sendable {
             return
         }
         if isBare {
-            push(context) { SlideWords.laid([SlideParagraph("24")], style(item), palette, in: rect.size).draw(.bottom, in: rect) }
+            push(context) { SlideWords.laid([SlideParagraph("24")], self.style(item), palette, in: rect.size).draw(.bottom, in: rect) }
             return
         }
         guard !item.isEmpty || item.kind == .shape && !item.text.isEmpty else {

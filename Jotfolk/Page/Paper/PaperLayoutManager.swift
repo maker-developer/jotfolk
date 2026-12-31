@@ -30,7 +30,7 @@ final class PaperLayoutManager: NSLayoutManager {
     }
 
     nonisolated override func drawGlyphs(forGlyphRange glyphs: NSRange, at origin: CGPoint) {
-        let covers = MainActor.assumeIsolated { covers(glyphs) }
+        let covers = MainActor.assumeIsolated { self.covers(glyphs) }
         if covers.isEmpty { super.drawGlyphs(forGlyphRange: glyphs, at: origin) } else {
             for part in covers where part.length > 0 { super.drawGlyphs(forGlyphRange: part, at: origin) }
         }

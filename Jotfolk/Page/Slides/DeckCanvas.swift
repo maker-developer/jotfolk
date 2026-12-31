@@ -878,7 +878,8 @@ struct SlideGuide {
     /// The lines worth stopping at in one direction: the slide's edges, middle and margins, and those of what's on it.
     private static func lines(_ others: [CGRect], _ shape: DeckShape, isUpright: Bool) -> [(at: CGFloat, low: CGFloat, high: CGFloat)] {
         let long = isUpright ? shape.width : shape.height, across = isUpright ? shape.height : shape.width, margin: CGFloat = isUpright ? (shape == .wide ? 60 : 44) : 44
-        var all: [(at: CGFloat, low: CGFloat, high: CGFloat)] = [0, margin, long / 2, long - margin, long].map { ($0, 0, across) }
+        let stops: [CGFloat] = [0, margin, CGFloat(long) / 2, CGFloat(long) - margin, CGFloat(long)]
+        var all: [(at: CGFloat, low: CGFloat, high: CGFloat)] = stops.map { ($0, 0, CGFloat(across)) }
         for rect in others {
             for at in isUpright ? [rect.minX, rect.midX, rect.maxX] : [rect.minY, rect.midY, rect.maxY] { all.append((at, isUpright ? rect.minY : rect.minX, isUpright ? rect.maxY : rect.maxX)) }
         }
