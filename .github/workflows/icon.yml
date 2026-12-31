@@ -2,7 +2,7 @@ name: Icon
 
 # The app icon, checked with Apple's own tools: actool compiles it as Xcode does, and ictool (Icon
 # Composer's command line) draws it in every appearance, with the real Liquid Glass. Only when the
-# icon changes; the drawings are kept as the run's artifact.
+# icon changes; the drawings are kept as the run's artifact, and printed small in the log.
 on:
   push:
     paths:
@@ -58,6 +58,20 @@ jobs:
           "$ICTOOL" Jotfolk/Resources/AppIcon.icon --export-preview macOS Dark 1024 1024 1 out/renders/AppIcon-macOS-Dark.png || true
           ls -la out/renders
           test -s out/renders/AppIcon-iOS-Light.png
+      - name: Print the drawings small, for where the artifact can't be downloaded
+        run: |
+          mkdir -p out/small
+          for f in out/renders/AppIcon-iOS-*.png out/renders/*-iOS-Light.png out/renders/*-iOS-Dark.png; do
+            sips -Z 512 "$f" --out "out/small/$(basename "$f")" >/dev/null
+          done
+          cp out/compiled/iphoneos/AppIcon60x60@2x.png out/small/compiled-AppIcon60x60@2x.png || true
+          for f in out/small/*.png; do
+            echo "::group::$(basename "$f")"
+            echo "BEGIN $(basename "$f")"
+            base64 -i "$f" -b 76
+            echo "END $(basename "$f")"
+            echo "::endgroup::"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
