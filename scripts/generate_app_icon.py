@@ -216,7 +216,50 @@ def jot_face_icon():
     write_icon(os.path.join(ROOT, 'brand/icon/alternatives/Jot.icon'), doc, {'eyes.svg': eyes})
 
 
+def jot_eyes(cx, cy, radius, size=0.04, spread=0.40, rise=-0.07):
+    """Jot's happy eyes from AgentCursor.swift, sized to a bead: each a stroke of a fat brush from
+    (-5.4, 3.2), bending at (0, -10), to (5.4, 3.2). Returns the path and its width."""
+    u = size * radius
+    paths = []
+    for side in (-1, 1):
+        ex, ey = cx + side * spread * radius, cy + rise * radius
+        paths.append(f'M{num(ex - 5.4 * u)} {num(ey + 3.2 * u)} Q{num(ex)} {num(ey - 10 * u)} {num(ex + 5.4 * u)} {num(ey + 3.2 * u)}')
+    return ' '.join(paths), 8.6 * u
+
+
+def jot_on_paper_icon(name, blue, blue_dark, gradient_fill=False, radius=170, thickness=0.85, floating=False):
+    """The dot of the logo comes alive: Jot, the app's first agent, on the dot paper. The bead has
+    Jot's cream eyes; with floating, the eyes are glass of their own, over the bead."""
+    eye_path, width = jot_eyes(MID, MID, radius)
+    eyes = svg(f'<path d="{eye_path}" fill="none" stroke="#FFFBF2" stroke-width="{num(width * thickness)}" '
+               'stroke-linecap="round" stroke-linejoin="round"/>')
+    bead_fill = {'automatic-gradient': color(blue)} if gradient_fill else solid(blue)
+    bead_dark = {'automatic-gradient': color(blue_dark)} if gradient_fill else solid(blue_dark)
+    eyes_layer = layer('Eyes', 'eyes.svg', fill=solid('#FFFBF2'), glass=floating)
+    bead_layer = layer('Jot', 'jot.svg', fill=bead_fill, fill_dark=bead_dark, fill_tinted=solid('#FFFFFF'))
+    paper = group('Paper', [layer('Dots', 'paper.svg', fill=solid(GRAPHITE), fill_dark=solid(GRAPHITE_DARK),
+                                  fill_tinted=solid('#FFFFFF'), opacity=0.55, opacity_dark=0.5, opacity_tinted=0.4,
+                                  glass=False)],
+                  shadow='none', specular=False, translucency=None, individual=True)
+    if floating:
+        groups = [group('Eyes', [eyes_layer], shadow='neutral', shadow_opacity=0.35, specular=True),
+                  group('Jot', [bead_layer], shadow='layer-color', shadow_opacity=0.5, specular=True, translucency=0.2),
+                  paper]
+    else:
+        groups = [group('Jot', [eyes_layer, bead_layer], shadow='layer-color', shadow_opacity=0.5, specular=True,
+                        translucency=0.2),
+                  paper]
+    doc = document(groups, gradient(PAPER_TOP, PAPER_BOTTOM), gradient(INK_TOP, INK_BOTTOM))
+    write_icon(os.path.join(ROOT, f'brand/icon/alternatives/{name}.icon'), doc,
+               {'eyes.svg': eyes, 'jot.svg': svg(circle(MID, MID, radius, blue)),
+                'paper.svg': dots_svg(dot_grid(clearing=radius + 34), GRAPHITE)})
+
+
 if __name__ == '__main__':
     app_icon()
     sheet_icon()
     jot_face_icon()
+    # Jot in its own colors (AgentCursor.swift: light BFEBFF, body 55AEEA, deep 2F7FD0) and in the logo's blue.
+    jot_on_paper_icon('JotOnPaper', '#55AEEA', '#4AA3E6', gradient_fill=True)
+    jot_on_paper_icon('JotOnPaperFloating', '#55AEEA', '#4AA3E6', gradient_fill=True, floating=True)
+    jot_on_paper_icon('JotOnPaperInk', JOT_BLUE, JOT_BLUE_DARK)
